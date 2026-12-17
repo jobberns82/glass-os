@@ -1,5 +1,8 @@
 # Wijzigingen
 
+## 1.0.5
+- Na een nieuw wachtwoord of het verwijderen van een account worden andere sessies van die gebruiker uitgelogd.
+
 ## 1.0.4
 - Logo linksboven groter; "glass" in dunne letters, "OS" blijft dik.
 

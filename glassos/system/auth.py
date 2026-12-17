@@ -63,6 +63,15 @@ def user(token):
     return session["user"]
 
 
+def end_sessions(name, keep=""):
+    """Na een nieuw wachtwoord of het verwijderen van een account: andere sessies van die gebruiker vervallen."""
+    with _lock:
+        sessions = store.read_json(_file(), {})
+        kept = {k: v for k, v in sessions.items() if v["user"] != name or k == _hash(keep)}
+        if kept != sessions:
+            store.write_json(_file(), kept, 0o600)
+
+
 def logout(token):
     with _lock:
         sessions = store.read_json(_file(), {})

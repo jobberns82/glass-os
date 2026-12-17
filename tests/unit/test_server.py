@@ -118,3 +118,13 @@ def test_bestanden(root, monkeypatch):
     (base / "uit").symlink_to("/etc")
     with pytest.raises(Fout):
         files.listing("/mnt/Media/uit")
+
+
+def test_sessies_vervallen_na_nieuw_wachtwoord(root):
+    from glassos.system import auth
+    eigen = auth.login("job", "glassos", "1.1.1.1")
+    ander = auth.login("job", "glassos", "2.2.2.2")
+    auth.end_sessions("job", eigen)
+    assert auth.user(eigen) == "job" and auth.user(ander) is None
+    auth.end_sessions("job")
+    assert auth.user(eigen) is None

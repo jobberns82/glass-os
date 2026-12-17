@@ -60,8 +60,11 @@ def change_user(request):
         users.create(name, request.text("password"), request.text("full"))
     elif action == "change":
         users.change(name, request.text("password"), request.text("full"))
+        if request.text("password"):
+            auth.end_sessions(name, request.handler.token())
     elif action == "delete":
         users.delete(name, request.user, request.get("home") is True)
+        auth.end_sessions(name)
     else:
         raise Fout("Onbekende actie")
 
@@ -163,6 +166,7 @@ def set_settings(request):
 @route("POST", "/api/password")
 def password(request):
     settings.change_password(request.user, request.text("old"), request.text("new"), request.address)
+    auth.end_sessions(request.user, request.handler.token())
 
 
 @route("GET", "/api/log")
