@@ -15,9 +15,9 @@ COOKIE = "glassos"
 MAX_BODY = 5 * 1024 * 1024
 
 
-def route(method, pattern, public=False):
+def route(method, pattern, public=False, limit=MAX_BODY):
     def register(function):
-        ROUTES.append((method, re.compile(pattern + "$"), function, public))
+        ROUTES.append((method, re.compile(pattern + "$"), function, public, limit))
         return function
     return register
 
@@ -37,8 +37,8 @@ class Request:
 
 
 class Raw:
-    def __init__(self, data, content_type):
-        self.data, self.content_type = data, content_type
+    def __init__(self, data, content_type, filename=None):
+        self.data, self.content_type, self.filename = data, content_type, filename
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -89,7 +89,8 @@ class Handler(BaseHTTPRequestHandler):
         if not self.same_origin():
             self.close_connection = True
             return self.json(403, {"error": "Verzoek van een andere herkomst geweigerd"})
-        if length > MAX_BODY:
+        limit = max((r[4] for r in ROUTES if r[0] == "POST" and r[1].match(url.path)), default=MAX_BODY)
+        if length > limit:
             self.close_connection = True
             return self.json(413, {"error": "Dit bestand is te groot"})
         try:
@@ -100,7 +101,7 @@ class Handler(BaseHTTPRequestHandler):
         self.api("POST", url, body)
 
     def api(self, method, url, body):
-        for verb, pattern, function, public in ROUTES:
+        for verb, pattern, function, public, _ in ROUTES:
             match = pattern.match(url.path)
             if verb != method or not match:
                 continue
@@ -116,8 +117,10 @@ class Handler(BaseHTTPRequestHandler):
                 log.error("fout", f"{url.path}: {error!r}")
                 return self.json(500, {"error": "Er ging iets mis. Zie het logboek."})
             if isinstance(result, Raw):
-                return self.send(200, result.data, result.content_type,
-                                 [("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; sandbox")])
+                headers = [("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; sandbox")]
+                if result.filename:
+                    headers.append(("Content-Disposition", f'attachment; filename="{result.filename}"'))
+                return self.send(200, result.data, result.content_type, headers)
             headers = [("Set-Cookie", request.cookie)] if request.cookie else []
             return self.json(200, result if result is not None else {"ok": True}, headers)
         self.json(404, {"error": "Niet gevonden"})

@@ -1,8 +1,12 @@
 """Apps staan als map met docker-compose.yml en app.json."""
 import shutil
 from ..core import paths, store, validate
+from ..core.errors import Fout
 
 PREVIOUS = "docker-compose.vorige.yml"
+LOGO_LIMIT = 3 * 1024 * 1024
+TYPES = {b"\x89PNG": "image/png", b"\xff\xd8\xff": "image/jpeg", b"GIF8": "image/gif",
+         b"RIFF": "image/webp", b"<svg": "image/svg+xml", b"<?xm": "image/svg+xml"}
 
 
 def folder(name):
@@ -47,3 +51,16 @@ def save(name, text):
 
 def delete(name):
     shutil.rmtree(folder(name))
+
+
+def logo_type(data):
+    return next((kind for start, kind in TYPES.items() if data.startswith(start)), None)
+
+
+def save_logo(name, data):
+    if len(data) > LOGO_LIMIT:
+        raise Fout("Het logo is groter dan 3 MB")
+    if not logo_type(data):
+        raise Fout("Gebruik een PNG, JPG, GIF, WebP of SVG als logo")
+    (folder(name) / "logo").write_bytes(data)
+    set_meta(name, logo=meta(name).get("logo", 0) + 1)

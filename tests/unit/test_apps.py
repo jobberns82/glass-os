@@ -94,3 +94,23 @@ def test_geen_update(root, monkeypatch):
     monkeypatch.setattr(root.fake, "docker", docker)
     updates.check()
     assert not store.meta("web")["update"]
+
+
+def test_backup_heen_en_terug(root):
+    from glassos.apps import backup
+    finish(actions.save("web", SIMPLE, {"title": "Web", "url": "http://x.lan:8080"}, True))
+    store.save_logo("web", b"\x89PNG logo")
+    data = backup.export()
+    assert data["apps"][0]["compose"] == SIMPLE and data["apps"][0]["logo"]
+    result = backup.restore(data)
+    assert result["done"] == [] and "bestaat al" in result["skipped"][0]
+    store.delete("web")
+    data["apps"].append({"name": "../kwaad", "compose": SIMPLE})
+    data["apps"].append({"name": "vreemd", "compose": SIMPLE, "meta": {"appdata": "/etc", "actief": False}})
+    result = backup.restore(data)
+    assert result["done"] == ["App web", "App vreemd"] and "Ongeldige appnaam" in result["skipped"][0]
+    finish(jobs.get("app:web"))
+    assert store.meta("web")["title"] == "Web" and store.meta("web")["logo"]
+    assert "appdata" not in store.meta("vreemd") and not jobs.get("app:vreemd")
+    with pytest.raises(Fout, match="geen back-up"):
+        backup.restore({"apps": []})

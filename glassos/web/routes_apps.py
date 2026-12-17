@@ -8,15 +8,6 @@ from ..compose import edit, model
 from ..core import jobs, log, run, validate
 from ..core.errors import Fout
 
-LOGO_LIMIT = 3 * 1024 * 1024
-TYPES = {b"\x89PNG": "image/png", b"\xff\xd8\xff": "image/jpeg", b"GIF8": "image/gif",
-         b"RIFF": "image/webp", b"<svg": "image/svg+xml", b"<?xm": "image/svg+xml"}
-
-
-def logo_type(data):
-    return next((kind for start, kind in TYPES.items() if data.startswith(start)), None)
-
-
 @route("GET", "/api/apps")
 def apps(request):
     return {"apps": actions.overview(), "jobs": jobs.views(), "appdata": appdata.available(),
@@ -39,7 +30,7 @@ def logo(request):
     data = (store.folder(request.args[0]) / "logo").read_bytes() if store.meta(request.args[0]).get("logo") else b""
     if not data:
         raise Fout("Geen logo", 404)
-    return Raw(data, logo_type(data) or "application/octet-stream")
+    return Raw(data, store.logo_type(data) or "application/octet-stream")
 
 
 def parse_response(text, **extra):
@@ -71,12 +62,7 @@ def save_logo(name, value):
         data = base64.b64decode(value.split(",", 1)[-1], validate=True)
     except ValueError:
         raise Fout("Het logo kon niet worden gelezen")
-    if len(data) > LOGO_LIMIT:
-        raise Fout("Het logo is groter dan 3 MB")
-    if not logo_type(data):
-        raise Fout("Gebruik een PNG, JPG, GIF, WebP of SVG als logo")
-    (store.folder(name) / "logo").write_bytes(data)
-    store.set_meta(name, logo=store.meta(name).get("logo", 0) + 1)
+    store.save_logo(name, data)
 
 
 @route("POST", "/api/apps")

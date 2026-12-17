@@ -38,3 +38,13 @@ def change_password(name, old, new, address):
     auth.checked(name, old, address)
     users.set_password(name, new)
     log.add("instellingen", "Eigen wachtwoord gewijzigd")
+
+
+def power(what):
+    """Herstarten of afsluiten. --no-block zodat het antwoord nog aankomt."""
+    commands = {"restart": ("reboot", "Server herstart"), "shutdown": ("poweroff", "Server afgesloten")}
+    if what not in commands:
+        raise Fout("Onbekende actie")
+    verb, text = commands[what]
+    log.add("instellingen", text)
+    run.must(["systemctl", "--no-block", verb], "Dit lukte niet")

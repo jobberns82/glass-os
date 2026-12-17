@@ -1,7 +1,10 @@
 """Routes voor login, dashboard, gebruikers, shares, updates en de rest."""
+import json
+import re
 import socket
-from .server import COOKIE, route
-from ..apps import actions, appdata
+import time
+from .server import COOKIE, Raw, route
+from ..apps import actions, appdata, backup
 from ..core import jobs, log, paths, store
 from ..core.errors import Fout
 from ..system import (auth, files, metrics, packages, selfupdate, settings, shares, users, warnings)
@@ -161,6 +164,23 @@ def set_settings(request):
         settings.set_hostname(request.text("hostname"))
     if "timezone" in request.body:
         settings.set_timezone(request.text("timezone"))
+
+
+@route("POST", "/api/power")
+def power(request):
+    settings.power(request.text("what"))
+
+
+@route("GET", "/api/backup")
+def make_backup(request):
+    host = re.sub(r"[^A-Za-z0-9-]", "", socket.gethostname()) or "server"
+    return Raw(json.dumps(backup.export(), indent=1, ensure_ascii=False).encode(), "application/json",
+               f"glassos-backup-{host}-{time.strftime('%Y-%m-%d')}.json")
+
+
+@route("POST", "/api/backup/restore", limit=64 * 1024 * 1024)
+def restore_backup(request):
+    return backup.restore(request.get("backup"))
 
 
 @route("POST", "/api/password")

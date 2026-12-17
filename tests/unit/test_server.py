@@ -128,3 +128,14 @@ def test_sessies_vervallen_na_nieuw_wachtwoord(root):
     assert auth.user(eigen) == "job" and auth.user(ander) is None
     auth.end_sessions("job")
     assert auth.user(eigen) is None
+
+
+def test_backup_downloaden_en_herstarten(web, root):
+    cookie = sign_in(web)
+    status, headers, body = web("GET", "/api/backup", cookie=cookie)
+    assert status == 200 and headers["Content-Disposition"].startswith('attachment; filename="glassos-backup-')
+    big = {"backup": json.loads(body), "vulling": "x" * (6 * 1024 * 1024)}
+    assert web("POST", "/api/backup/restore", big, cookie=cookie)[0] == 200
+    assert web("POST", "/api/power", {"what": "restart"}, cookie=cookie)[0] == 200
+    assert ["systemctl", "--no-block", "reboot"] in root.fake.calls
+    assert web("POST", "/api/power", {"what": "rm"}, cookie=cookie)[0] == 400

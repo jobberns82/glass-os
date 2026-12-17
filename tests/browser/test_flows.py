@@ -137,11 +137,17 @@ def test_alle_paginas_openen(page):
 def test_instellingen_uitgelijnd(page):
     sign_in(page)
     page.goto(page.url.split("#")[0] + "#/instellingen")
-    page.wait_for_selector(".card >> nth=3")
+    page.wait_for_selector(".card >> nth=5")
     sizes = page.eval_on_selector_all(".card", "els => els.map(e => [e.offsetWidth, e.offsetHeight])")
     assert len({tuple(s) for s in sizes}) == 1
     heights = page.eval_on_selector_all(".card input, .card select", "els => els.map(e => e.offsetHeight)")
     assert max(heights) - min(heights) <= 1
+    with page.expect_download() as download:
+        page.get_by_text("Downloaden").click()
+    assert download.value.suggested_filename.startswith("glassos-backup-")
+    page.get_by_role("button", name="Herstarten").click()
+    page.get_by_role("dialog").get_by_role("button", name="Herstarten").click()
+    page.wait_for_selector("text=Even geduld")
 
 
 def test_apptegel(page):

@@ -1,5 +1,5 @@
 // Taakbeheer, logboek, instellingen en terminal.
-import { h, api, attempt, button, every, bytes, toast, formDialog } from "../core.js";
+import { h, api, attempt, button, every, bytes, toast, dialog, confirmDialog, formDialog } from "../core.js";
 
 export async function tasks(page) {
   let sort = "cpu";
@@ -48,7 +48,40 @@ export async function settings(page) {
       button("Opslaan", () => attempt(() => api("/api/appdata", { mount: appdata.value }), "Opgeslagen"))),
     card("Wachtwoord", h("div", { class: "soft" }, data.user), button("Wijzigen", () => formDialog("Wachtwoord wijzigen",
       [{ name: "old", label: "Huidig wachtwoord", type: "password" }, { name: "new", label: "Nieuw wachtwoord", type: "password" }], "Wijzigen",
-      async (v) => { await api("/api/password", v); toast("Wachtwoord gewijzigd"); })))));
+      async (v) => { await api("/api/password", v); toast("Wachtwoord gewijzigd"); }))),
+    card("Back-up", h("div", { class: "soft" }, "Apps, logo's en shares in één bestand. Zonder appdata."),
+      [h("a", { class: "btn", href: "/api/backup", download: "" }, "Downloaden"), button("Terugzetten", restore)]),
+    card("Server", h("div", { class: "soft" }, data.hostname), [
+      button("Herstarten", () => confirmDialog("Server herstarten", "Alle apps stoppen even. glassOS is na de herstart vanzelf weer bereikbaar.", "Herstarten",
+        async () => { await api("/api/power", { what: "restart" }); waitForServer(); })),
+      button("Afsluiten", () => confirmDialog("Server afsluiten", "De server gaat uit. Aanzetten kan alleen met de aan-knop op de server zelf.", "Afsluiten",
+        async () => { await api("/api/power", { what: "shutdown" }); toast("De server wordt afgesloten"); }))])));
+}
+
+// Kies een back-upbestand en zet terug wat nog niet bestaat.
+function restore() {
+  const input = h("input", { type: "file", accept: ".json,application/json" });
+  input.onchange = () => attempt(async () => {
+    let backup;
+    try { backup = JSON.parse(await input.files[0].text()); } catch { throw new Error("Dit is geen back-up van glassOS"); }
+    const { done, skipped } = await api("/api/backup/restore", { backup });
+    dialog("Back-up teruggezet", h("div", { class: "rows" },
+      done.length ? done.map((d) => h("div", { class: "row" }, d)) : h("div", { class: "row soft" }, "Niets teruggezet"),
+      skipped.map((s) => h("div", { class: "row soft" }, `Overgeslagen: ${s}`))));
+  });
+  input.click();
+}
+
+// Wacht tot de server weg is en weer terugkomt, en laad dan opnieuw.
+function waitForServer() {
+  dialog("Server herstart", h("div", { class: "soft" }, "Even geduld. Deze pagina laadt vanzelf opnieuw zodra de server terug is."));
+  let gone = false;
+  const check = async () => {
+    try { await fetch("/api/session", { cache: "no-store" }); if (gone) return location.reload(); }
+    catch { gone = true; }
+    setTimeout(check, 3000);
+  };
+  setTimeout(check, 3000);
 }
 
 // Verbind een xterm met de server. Zonder container vraagt de server eerst het wachtwoord.
