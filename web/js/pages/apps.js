@@ -75,13 +75,54 @@ function tile(app) {
   const link = address(app);
   const state = app.state === "aan" ? "Actief" : app.state === "deels" ? "Deels actief" : "Gestopt";
   return h("div", { class: "tile glass", "data-app": app.name },
-    link ? h("a", { class: "open", href: link, target: "_blank", rel: "noopener", title: `${app.title} openen`, "aria-label": `${app.title} openen` }) : null,
+    link ? h("a", { class: "open", href: link, target: "_blank", rel: "noopener", draggable: "false", title: `${app.title} openen`, "aria-label": `${app.title} openen` }) : null,
     h("span", { class: "mark" }, logo(app, 44),
       app.update ? h("button", { type: "button", class: "badge", title: "Bijwerken", "aria-label": `${app.title} bijwerken`, onclick: () => act(app.name, "update") }) : null),
     h("div", { class: "text" }, h("div", { class: "name cut" }, app.title),
       h("div", { class: "small soft cut" }, h("span", { class: `dot status ${app.state}`, title: state }), link ? new URL(link).host : state)),
     h("div", { class: "tools" }, iconButton("edit", "Bewerken", () => { location.hash = `#/app/${app.name}`; }),
       iconButton("dots", "Meer", (e) => more(e.currentTarget, app))));
+}
+
+// Volgorde slepen: met de muis na een kleine beweging, met een vinger na even vasthouden.
+// Een gewone klik opent de app zoals altijd.
+function sortable(grid, done) {
+  let tile = null, start = null, timer = 0, moved = false;
+  const stopScroll = (e) => e.preventDefault();
+  const noClick = (e) => { e.preventDefault(); e.stopPropagation(); };
+  const begin = () => { moved = true; tile.classList.add("dragging"); addEventListener("touchmove", stopScroll, { passive: false }); };
+  const end = () => {
+    clearTimeout(timer);
+    for (const [type, fn] of [["pointermove", move], ["pointerup", end], ["pointercancel", end], ["touchmove", stopScroll]]) removeEventListener(type, fn);
+    if (tile && moved) {
+      tile.classList.remove("dragging");
+      addEventListener("click", noClick, { capture: true, once: true });
+      setTimeout(() => removeEventListener("click", noClick, true), 50);
+      done([...grid.children].map((t) => t.dataset.app));
+    }
+    tile = null;
+  };
+  const move = (e) => {
+    const far = Math.hypot(e.clientX - start[0], e.clientY - start[1]) > 6;
+    if (!moved && far) { if (e.pointerType === "mouse") begin(); else return end(); }
+    if (!moved) return;
+    const over = document.elementFromPoint(e.clientX, e.clientY)?.closest(".tile");
+    if (!over || over === tile || over.parentNode !== grid) return;
+    const box = over.getBoundingClientRect();
+    if (e.clientX > box.left + box.width / 2) over.after(tile); else over.before(tile);
+  };
+  grid.addEventListener("pointerdown", (e) => {
+    if (e.button || e.target.closest("button")) return;
+    tile = e.target.closest(".tile");
+    if (!tile) return;
+    start = [e.clientX, e.clientY];
+    moved = false;
+    if (e.pointerType !== "mouse") timer = setTimeout(begin, 400);
+    addEventListener("pointermove", move);
+    addEventListener("pointerup", end);
+    addEventListener("pointercancel", end);
+  });
+  return () => tile !== null && moved;
 }
 
 export default async function apps(page) {
@@ -91,7 +132,9 @@ export default async function apps(page) {
     iconButton("update", "Controleren op updates", () => attempt(() => api("/api/app-updates/check", {}), "Controleren gestart")),
     h("a", { class: "btn primary", href: "#/app" }, "Nieuwe app")), notes, grid);
   let shown = "";
+  const dragging = sortable(grid, (names) => attempt(() => api("/api/apps/order", { names })));
   const draw = async () => {
+    if (dragging()) return;
     const data = await api("/api/apps");
     const signature = JSON.stringify(data);
     if (signature === shown) return;

@@ -14,6 +14,11 @@ def apps(request):
             "chosen": appdata.chosen()}
 
 
+@route("POST", "/api/apps/order")
+def order(request):
+    store.set_order(request.get("names") or [])
+
+
 @route("GET", r"/api/apps/([^/]+)")
 def app(request):
     name = validate.check("app", request.args[0])

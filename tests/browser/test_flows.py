@@ -186,3 +186,26 @@ def test_apptegel(page):
     assert page.evaluate(hit, middle(badge)) == "badge"
     assert page.evaluate(hit, middle(box(".tile .tools button"))) != "open"
 
+
+
+def test_tegels_slepen(page):
+    sign_in(page)
+    for name in ("een", "twee", "drie"):
+        page.evaluate("""n => fetch('/api/apps', {method: 'POST', headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({name: n, new: true, text: 'services:\\n  web:\\n    image: nginx\\n'})})""", name)
+    page.goto(page.url.split("#")[0] + "#/apps")
+    page.wait_for_selector(".tile >> nth=2")
+    names = lambda: page.eval_on_selector_all(".tile", "els => els.map(e => e.dataset.app)")
+    assert names() == ["drie", "een", "twee"]
+    first, last = page.locator(".tile >> nth=0").bounding_box(), page.locator(".tile >> nth=2").bounding_box()
+    page.mouse.move(first["x"] + 30, first["y"] + 20)
+    page.mouse.down()
+    page.mouse.move(first["x"] + 60, first["y"] + 20, steps=3)
+    page.mouse.move(last["x"] + last["width"] - 10, last["y"] + 20, steps=10)
+    page.mouse.up()
+    assert names() == ["een", "twee", "drie"]
+    page.wait_for_timeout(500)
+    page.reload()
+    page.wait_for_selector(".tile >> nth=2")
+    assert names() == ["een", "twee", "drie"]
+    assert page.url.endswith("#/apps")

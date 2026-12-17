@@ -18,9 +18,17 @@ def compose_file(name):
 
 
 def names():
+    """Apps in de volgorde die de gebruiker koos; nieuwe apps achteraan, op naam."""
     if not paths.apps().is_dir():
         return []
-    return sorted(d.name for d in paths.apps().iterdir() if (d / "docker-compose.yml").is_file())
+    found = sorted(d.name for d in paths.apps().iterdir() if (d / "docker-compose.yml").is_file())
+    order = {name: i for i, name in enumerate(store.config().get("app_volgorde", []))}
+    return sorted(found, key=lambda name: order.get(name, len(order)))
+
+
+def set_order(wanted):
+    known = set(names())
+    store.set_config(app_volgorde=[n for n in dict.fromkeys(str(x) for x in wanted) if n in known])
 
 
 def exists(name):

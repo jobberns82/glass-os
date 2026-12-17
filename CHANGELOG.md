@@ -2,6 +2,7 @@
 
 ## 1.2.0
 - Apps: horizontale tegels zoals op de andere pagina's, met het logo links en de naam, status en het adres ernaast.
+- Apps: volgorde wijzigen door een tegel te slepen (muis: klikken en slepen; iPhone/iPad: even vasthouden en slepen). De volgorde geldt op elk apparaat en ook op het dashboard.
 
 ## 1.1.1
 - Apps: klikken op het logo of de naam van een tegel opent de app weer; voorheen werkte alleen een leeg deel van de tegel.

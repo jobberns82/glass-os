@@ -114,3 +114,12 @@ def test_backup_heen_en_terug(root):
     assert "appdata" not in store.meta("vreemd") and not jobs.get("app:vreemd")
     with pytest.raises(Fout, match="geen back-up"):
         backup.restore({"apps": []})
+
+
+def test_eigen_volgorde(root):
+    for name in ("a", "b", "c"):
+        store.save(name, SIMPLE)
+    store.set_order(["c", "onbekend", "a", "c"])
+    assert store.names() == ["c", "a", "b"]
+    store.save("d", SIMPLE)
+    assert store.names() == ["c", "a", "b", "d"]
