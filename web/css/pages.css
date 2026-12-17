@@ -11,7 +11,11 @@
 .tile:hover .tools, .tile:focus-within .tools { opacity: 1; }
 @media (hover: none) { .tile .tools { opacity: 1; } }
 .tile .status { position: absolute; top: 12px; left: 12px; }
-.tile .badge { position: absolute; bottom: 2px; right: 8px; z-index: 1; font-size: 11px; color: var(--accent); }
+.tile .mark { position: relative; display: block; }
+/* Update beschikbaar: een stip op de hoek van het beeldmerk, zoals een melding op een app-icoon. */
+.tile .badge { position: absolute; top: -5px; right: -5px; z-index: 1; width: 16px; height: 16px; border-radius: 50%;
+  background: var(--accent); box-shadow: 0 0 0 2.5px var(--menu); transition: transform .15s; }
+.tile .badge:hover { transform: scale(1.2); }
 .logo { border-radius: 14px; object-fit: contain; display: grid; place-items: center; font-weight: 700; font-size: 22px; background: var(--line); }
 
 .editor .meta { display: grid; gap: 10px; grid-template-columns: 1fr 1fr 1.4fr auto auto; align-items: end; }

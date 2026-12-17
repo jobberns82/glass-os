@@ -78,8 +78,9 @@ function tile(app) {
     h("span", { class: `dot status ${app.state}`, title: app.state === "aan" ? "Actief" : app.state === "deels" ? "Deels actief" : "Gestopt" }),
     h("div", { class: "tools" }, iconButton("edit", "Bewerken", () => { location.hash = `#/app/${app.name}`; }),
       iconButton("dots", "Meer", (e) => more(e.currentTarget, app))),
-    logo(app), h("div", { class: "name cut" }, app.title),
-    app.update ? h("button", { type: "button", class: "badge", onclick: () => act(app.name, "update") }, "● Bijwerken") : null);
+    h("span", { class: "mark" }, logo(app),
+      app.update ? h("button", { type: "button", class: "badge", title: "Bijwerken", "aria-label": `${app.title} bijwerken`, onclick: () => act(app.name, "update") }) : null),
+    h("div", { class: "name cut" }, app.title));
 }
 
 export default async function apps(page) {

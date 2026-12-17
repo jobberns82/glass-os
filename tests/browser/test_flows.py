@@ -149,15 +149,19 @@ def test_apptegel(page):
     page.goto(page.url.split("#")[0] + "#/apps")
     page.wait_for_selector(".head .btn.primary")
     page.wait_for_load_state("networkidle", timeout=2000)
-    # Een proeftegel met dezelfde opbouw, ook met de knop Bijwerken.
+    # Een proeftegel met dezelfde opbouw, met een update.
     page.evaluate("""() => document.querySelector('.tiles').innerHTML =
-        '<div class="tile glass"><div class="tools"><button>x</button></div><span class="logo" style="display:block"></span>'
-        + '<div class="name cut">AppDeck</div><button class="badge">● Bijwerken</button></div>'""")
+        '<div class="tile glass"><div class="tools"><button>x</button></div>'
+        + '<span class="mark"><span class="logo" style="display:block"></span><button class="badge"></button></span>'
+        + '<div class="name cut">AppDeck</div></div>'""")
     box = lambda s: page.locator(s).bounding_box()
     tile, logo, name, badge = box(".tile"), box(".tile .logo"), box(".tile .name"), box(".tile .badge")
     assert abs((logo["y"] + logo["height"] / 2) - (tile["y"] + tile["height"] / 2)) <= 2
     assert box(".tile .tools")["y"] + box(".tile .tools")["height"] <= logo["y"] + 2
-    assert name["y"] >= logo["y"] + logo["height"] and name["y"] + name["height"] <= badge["y"] + 2
+    assert name["y"] >= logo["y"] + logo["height"]
+    # de stip zit op de rechterbovenhoek van het beeldmerk
+    assert abs((badge["x"] + badge["width"] / 2) - (logo["x"] + logo["width"])) <= 4
+    assert abs((badge["y"] + badge["height"] / 2) - logo["y"]) <= 4
     opacity = "e => getComputedStyle(e).opacity"
     page.mouse.move(0, 0)
     page.wait_for_timeout(300)

@@ -1,5 +1,8 @@
 # Wijzigingen
 
+## 1.0.6
+- Apps: een beschikbare update is een stip op de hoek van het beeldmerk in plaats van tekst.
+
 ## 1.0.5
 - Na een nieuw wachtwoord of het verwijderen van een account worden andere sessies van die gebruiker uitgelogd.
 
