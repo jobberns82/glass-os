@@ -62,7 +62,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           VERSION=$(cat VERSIE)
-          if gh release view "v$VERSION" >/dev/null 2>&1; then exit 0; fi
+          # Een gewone release is klaar. Een concept (door een storing bij GitHub half gemaakt) wordt opnieuw gemaakt.
+          if [ "$(gh release view "v$VERSION" --json isDraft -q .isDraft 2>/dev/null)" = "false" ]; then exit 0; fi
+          gh release delete "v$VERSION" --yes 2>/dev/null || true
           awk -v v="$VERSION" '$0 ~ "^## " v {on=1; next} /^## / {on=0} on' CHANGELOG.md > notities.md
           cp "dist/glassos_${VERSION}_all.deb" dist/glassos.deb
           gh release create "v$VERSION" "dist/glassos_${VERSION}_all.deb" dist/glassos.deb \
