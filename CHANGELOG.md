@@ -1,5 +1,8 @@
 # Wijzigingen
 
+## 1.0.4
+- Logo linksboven groter; "glass" in dunne letters, "OS" blijft dik.
+
 ## 1.0.3
 - App-updates worden weer herkend. Na het ophalen van een nieuw image vergeleek glassOS het oude image met zichzelf.
 

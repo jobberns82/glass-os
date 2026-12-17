@@ -28,7 +28,7 @@ function login() {
   };
   root.replaceChildren(h("div", { class: "login" },
     h("form", { class: "glass", onsubmit: submit },
-      h("div", { class: "brand" }, h("img", { src: "logo.svg", alt: "" }), "glassOS"),
+      h("div", { class: "brand" }, h("img", { src: "logo.svg", alt: "" }), h("span", { class: "word" }, h("span", { class: "thin" }, "glass"), "OS")),
       user, password, error, h("button", { class: "btn primary", type: "submit" }, "Inloggen")),
     h("div", { class: "under" }, h("span", { class: "small soft" }, `v${session.version}`), themeSwitch())));
   user.focus();
@@ -54,7 +54,7 @@ function shell() {
   main.append(banners, view);
   const links = NAV.map(([id, symbol, label]) => h("a", { href: `#/${id}`, title: label, "data-id": id }, icon(symbol), h("span", {}, label)));
   const side = h("nav", { class: "side glass" },
-    h("div", { class: "brand" }, h("img", { src: "logo.svg", alt: "" }), h("span", {}, "glassOS")), links,
+    h("div", { class: "brand" }, h("img", { src: "logo.svg", alt: "" }), h("span", { class: "word" }, h("span", { class: "thin" }, "glass"), "OS")), links,
     h("div", { class: "foot" }, themeSwitch(),
       h("button", { type: "button", class: "out", title: "Uitloggen", onclick: async () => { await attempt(() => api("/api/logout", {})); start(); } }, icon("logout"), h("span", {}, "Uitloggen"))));
   root.replaceChildren(h("div", { class: "shell" }, side, main));
