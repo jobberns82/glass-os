@@ -1,5 +1,8 @@
 # Wijzigingen
 
+## 1.2.0
+- Apps: horizontale tegels zoals op de andere pagina's, met het logo links en de naam, status en het adres ernaast.
+
 ## 1.1.1
 - Apps: klikken op het logo of de naam van een tegel opent de app weer; voorheen werkte alleen een leeg deel van de tegel.
 

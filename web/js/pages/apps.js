@@ -73,14 +73,15 @@ function more(anchor, app) {
 
 function tile(app) {
   const link = address(app);
+  const state = app.state === "aan" ? "Actief" : app.state === "deels" ? "Deels actief" : "Gestopt";
   return h("div", { class: "tile glass", "data-app": app.name },
     link ? h("a", { class: "open", href: link, target: "_blank", rel: "noopener", title: `${app.title} openen`, "aria-label": `${app.title} openen` }) : null,
-    h("span", { class: `dot status ${app.state}`, title: app.state === "aan" ? "Actief" : app.state === "deels" ? "Deels actief" : "Gestopt" }),
-    h("div", { class: "tools" }, iconButton("edit", "Bewerken", () => { location.hash = `#/app/${app.name}`; }),
-      iconButton("dots", "Meer", (e) => more(e.currentTarget, app))),
-    h("span", { class: "mark" }, logo(app),
+    h("span", { class: "mark" }, logo(app, 44),
       app.update ? h("button", { type: "button", class: "badge", title: "Bijwerken", "aria-label": `${app.title} bijwerken`, onclick: () => act(app.name, "update") }) : null),
-    h("div", { class: "name cut" }, app.title));
+    h("div", { class: "text" }, h("div", { class: "name cut" }, app.title),
+      h("div", { class: "small soft cut" }, h("span", { class: `dot status ${app.state}`, title: state }), link ? new URL(link).host : state)),
+    h("div", { class: "tools" }, iconButton("edit", "Bewerken", () => { location.hash = `#/app/${app.name}`; }),
+      iconButton("dots", "Meer", (e) => more(e.currentTarget, app))));
 }
 
 export default async function apps(page) {
