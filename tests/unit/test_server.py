@@ -1,0 +1,120 @@
+"""Login, Origin-controle, sessies, shares en bestanden."""
+import http.client
+import json
+import os
+import threading
+import pytest
+from conftest import finish
+from glassos.core.errors import Fout
+from glassos.system import auth, files, shares
+from glassos.web import server
+
+
+@pytest.fixture
+def web(root):
+    httpd = server.create(0, "127.0.0.1")
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    auth._failures.clear()
+
+    def call(method, path, body=None, origin=True, cookie=""):
+        connection = http.client.HTTPConnection("127.0.0.1", httpd.server_port)
+        headers = {"Cookie": cookie}
+        if origin:
+            headers["Origin"] = f"http://127.0.0.1:{httpd.server_port}" if origin is True else origin
+        connection.request(method, path, json.dumps(body) if body is not None else None, headers)
+        response = connection.getresponse()
+        return response.status, dict(response.headers), response.read()
+
+    yield call
+    httpd.shutdown()
+
+
+def sign_in(web):
+    status, headers, _ = web("POST", "/api/login", {"user": "job", "password": "glassos"})
+    assert status == 200 and "HttpOnly" in headers["Set-Cookie"]
+    return headers["Set-Cookie"].split(";")[0]
+
+
+def test_alles_achter_login(web):
+    assert web("GET", "/api/apps")[0] == 401
+    cookie = sign_in(web)
+    status, headers, _ = web("GET", "/api/apps", cookie=cookie)
+    assert status == 200 and headers["Cache-Control"] == "no-store"
+
+
+def test_origin(web):
+    cookie = sign_in(web)
+    for origin in (False, "http://kwaad.example"):
+        assert web("POST", "/api/logout", {}, origin=origin, cookie=cookie)[0] == 403
+
+
+def test_geen_uitbraak_uit_webmap(web):
+    assert web("GET", "/../VERSIE")[0] == 404
+    assert web("GET", "/%2e%2e/glassos/__main__.py")[0] == 404
+
+
+def test_rem_op_raden(web):
+    for _ in range(5):
+        web("POST", "/api/login", {"user": "job", "password": "fout"})
+    assert web("POST", "/api/login", {"user": "job", "password": "glassos"})[0] == 429
+
+
+def test_root_kan_niet_inloggen(root):
+    assert not auth.verify("root", "glassos")
+
+
+def request_(**kw):
+    return shares.save(**{"name": "Media", "path": "/mnt/Media 2", "read": [], "write": ["job"], **kw})
+
+
+def test_share_raakt_bestaande_data_niet(root, monkeypatch):
+    folder = root.path / "mnt/Media 2"
+    folder.mkdir(parents=True)
+    (folder / "film").write_text("x")
+    changed = []
+    monkeypatch.setattr(shares, "chown_tree", lambda *a: changed.append(a))
+    monkeypatch.setattr(shares.pwd, "getpwnam", lambda n: type("U", (), {"pw_uid": 1000, "pw_gid": 1000}))
+    real = os.stat
+
+    def stat(path, *a, **k):
+        info = real(path, *a, **k)
+        if str(path) == str(folder):
+            return os.stat_result((info.st_mode, 1, 1, 1, 0, 0, 0, 0, 0, 0))
+        return info
+
+    monkeypatch.setattr(shares.os, "stat", stat)
+    assert "kunnen er nu niet in schrijven" in shares.inspect("/mnt/Media 2", ["job"])["warning"]
+    request_()
+    assert not changed
+    request_(take_ownership=True, new=False)
+    assert changed
+    text = (root.path / "etc/samba/glassos.conf").read_text()
+    assert "force user = job" in text and "write list = job" in text
+    assert (root.path / "etc/samba/smb.conf").read_text().count(shares.INCLUDE) == 1
+
+
+def test_share_buiten_toegestane_mappen(root):
+    for path in ("/etc", "/", "/mnt", "/mnt/../etc"):
+        with pytest.raises(Fout):
+            shares.check_path(path)
+
+
+def test_bestanden(root, monkeypatch):
+    monkeypatch.setattr(files, "adopt", lambda *a: None)
+    base = root.path / "mnt/Media"
+    base.mkdir(parents=True)
+    files.make_folder("/mnt/Media", "A B")
+    (base / "A B/x").write_text("1")
+    (base / "doel").mkdir()
+    (base / "doel/A B").mkdir()
+    finish(files.paste(["/mnt/Media/A B"], "/mnt/Media/doel", False))
+    assert (base / "doel/A B (2)/x").read_text() == "1"
+    finish(files.paste(["/mnt/Media/A B"], "/mnt/Media/doel", True))
+    assert not (base / "A B").exists()
+    with pytest.raises(Fout):
+        files.paste(["/mnt/Media/doel"], "/mnt/Media/doel", True)
+    with pytest.raises(Fout):
+        files.listing("/etc")
+    (base / "uit").symlink_to("/etc")
+    with pytest.raises(Fout):
+        files.listing("/mnt/Media/uit")

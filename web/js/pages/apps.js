@@ -1,0 +1,110 @@
+import { h, api, attempt, button, iconButton, menu, dialog, confirmDialog, every, jobNote, icon } from "../core.js";
+
+export function logo(app, size = 52) {
+  const style = `width:${size}px;height:${size}px;${size < 40 ? "border-radius:7px;font-size:12px" : ""}`;
+  return app.logo ? h("img", { class: "logo", style, src: `/api/apps/${app.name}/logo?v=${app.logo}`, alt: "" })
+    : h("span", { class: "logo", style }, (app.title || app.name).slice(0, 1).toUpperCase());
+}
+export const address = (app) => app.url || (app.port ? `${location.protocol === "https:" ? "http:" : location.protocol}//${location.hostname}:${app.port}` : "");
+
+export const act = (name, action, service) => attempt(() => api(`/api/apps/${name}/action`, { action, service }));
+
+export async function showLogs(name, service) {
+  const data = await api(`/api/apps/${name}/logs${service ? `?service=${encodeURIComponent(service)}` : ""}`);
+  const pre = h("pre", {}, data.logs || "Nog geen logregels");
+  dialog(`Logs · ${service || name}`, pre, [], true);
+  pre.scrollTop = pre.scrollHeight;
+}
+
+export async function showInfo(name) {
+  const data = await api(`/api/apps/${name}/info`);
+  dialog(`Info · ${name}`, h("div", { class: "stack" },
+    h("dl", { class: "kv" }, h("dt", {}, "Appdata"), h("dd", {}, data.appdata), h("dt", {}, "Compose"), h("dd", {}, data.folder),
+      data.containers.map((c) => [h("dt", {}, c.service), h("dd", {}, `${c.image} · ${c.status}`)])),
+    h("h2", {}, "Mappen"), h("div", { class: "mono" }, data.mounts.map((m) => h("div", {}, m.host)))), [], true);
+}
+
+export function openTerminal(container) {
+  import("./system.js").then(({ connect }) => {
+    const box = h("div", { class: "terminal small-terminal" });
+    const d = dialog(`Terminal · ${container}`, box, [], true);
+    const stop = connect(box, container);
+    d.el.addEventListener("close", stop);
+  });
+}
+
+// De zes acties van een app, ook boven de editor gebruikt.
+export function actions(app) {
+  const running = app.state !== "uit";
+  return [
+    ["restart", "Herstarten", () => act(app.name, "restart")],
+    [running ? "stop" : "play", running ? "Stoppen" : "Starten", () => act(app.name, running ? "stop" : "start")],
+    ["edit", "Compose", () => { location.hash = `#/app/${app.name}`; }],
+    ["info", "Info", () => attempt(() => showInfo(app.name))],
+    ["log", "Logs", () => attempt(() => showLogs(app.name))],
+    ["terminal", "Terminal", () => {
+      const list = app.containers.filter((c) => c.state === "running");
+      if (list.length) openTerminal(list[0].name);
+      else attempt(async () => { throw new Error("De app draait niet"); });
+    }],
+  ];
+}
+
+function containers(app) {
+  const d = dialog(`Containers · ${app.title}`, h("div", { class: "rows" }, app.containers.map((c) => h("div", { class: "row" },
+    h("span", { class: `dot ${c.state === "running" ? "aan" : ""}` }), h("span", { class: "grow cut" }, c.service),
+    h("span", { class: "small soft" }, c.status),
+    iconButton("restart", "Herstarten", () => { act(app.name, "restart", c.service); d.close(); }),
+    iconButton(c.state === "running" ? "stop" : "play", c.state === "running" ? "Stoppen" : "Starten", () => { act(app.name, c.state === "running" ? "stop" : "start", c.service); d.close(); }),
+    iconButton("log", "Logs", () => attempt(() => showLogs(app.name, c.service))),
+    iconButton("terminal", "Terminal", () => openTerminal(c.name))))), [], true);
+}
+
+function more(anchor, app) {
+  const [restart, power, , info, logs, terminal] = actions(app);
+  menu(anchor, [restart, power, info, logs, terminal,
+    app.containers.length > 1 && ["apps", "Containers", () => containers(app)],
+    app.update && ["update", "Bijwerken", () => act(app.name, "update")],
+    ["shield", "Rechten herstellen", () => act(app.name, "rechten")],
+    ["trash", "Verwijderen", () => confirmDialog(`${app.title} verwijderen`, "De containers en de compose worden verwijderd. De appdata blijft staan.", "Verwijderen",
+      () => api(`/api/apps/${app.name}/action`, { action: "delete" }))],
+  ]);
+}
+
+function tile(app) {
+  const link = address(app);
+  return h("div", { class: "tile glass", "data-app": app.name },
+    link ? h("a", { class: "open", href: link, target: "_blank", rel: "noopener", title: `${app.title} openen`, "aria-label": `${app.title} openen` }) : null,
+    h("span", { class: `dot status ${app.state}`, title: app.state === "aan" ? "Actief" : app.state === "deels" ? "Deels actief" : "Gestopt" }),
+    h("div", { class: "tools" }, iconButton("edit", "Bewerken", () => { location.hash = `#/app/${app.name}`; }),
+      iconButton("dots", "Meer", (e) => more(e.currentTarget, app))),
+    logo(app), h("div", { class: "name cut" }, app.title),
+    app.update ? h("button", { type: "button", class: "badge", onclick: () => act(app.name, "update") }, "● Bijwerken") : null);
+}
+
+export default async function apps(page) {
+  const notes = h("div");
+  const grid = h("div", { class: "tiles" });
+  page.append(h("div", { class: "head" }, h("h1", { class: "grow" }, "Apps"),
+    iconButton("update", "Controleren op updates", () => attempt(() => api("/api/app-updates/check", {}), "Controleren gestart")),
+    h("a", { class: "btn primary", href: "#/app" }, "Nieuwe app")), notes, grid);
+  let shown = "";
+  const draw = async () => {
+    const data = await api("/api/apps");
+    const signature = JSON.stringify(data);
+    if (signature === shown) return;
+    shown = signature;
+    notes.replaceChildren(...Object.values(data.jobs).filter((j) => j.key.startsWith("app")).filter((j) => j.status !== "klaar" || j.meldingen.length)
+      .map((j) => jobNote(j, async () => { await api("/api/jobs/clear", { key: j.key }); shown = ""; draw(); })));
+    for (const app of data.apps) {
+      for (const outside of app.outside) {
+        notes.append(h("div", { class: "note" }, `${app.title} gebruikt ${outside.pad} buiten de appdata. `,
+          h("button", { type: "button", class: "link", onclick: () => confirmDialog("Eigenaar aanpassen", `Alles in ${outside.pad} krijgt eigenaar ${outside.uid}:${outside.gid}. Alleen nodig als de app er niet in kan schrijven.`, "Aanpassen",
+            () => api(`/api/apps/${app.name}/give`, { path: outside.pad })) }, "Eigenaar aanpassen")));
+      }
+    }
+    grid.replaceChildren(...data.apps.map(tile));
+  };
+  await draw();
+  every(page, 2500, draw);
+}

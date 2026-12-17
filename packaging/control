@@ -1,0 +1,9 @@
+Package: glassos
+Version: @VERSION@
+Architecture: all
+Maintainer: jobberns82 <jobberns82@users.noreply.github.com>
+Section: admin
+Priority: optional
+Depends: python3 (>= 3.12), python3-yaml, docker.io | docker-ce, docker-cli | docker-ce-cli | docker.io (>= 27), docker-compose-v2 | docker-compose-plugin | docker-compose (>= 2), parted, e2fsprogs, util-linux, udev, systemd, hostname, libpam-runtime, ca-certificates
+Description: glassOS, visueel beheerpaneel voor een thuisserver
+ Beheer apps (Docker Compose), schijven, gebruikers en shares vanuit de browser.

@@ -1,0 +1,134 @@
+"""De belangrijkste stromen in een echte browser. GLASSOS_BROWSERS kiest welke."""
+import os
+import threading
+import pytest
+from conftest import FIXTURES
+from glassos.web import server
+
+playwright = pytest.importorskip("playwright.sync_api")
+BROWSERS = os.environ.get("GLASSOS_BROWSERS", "chromium").split()
+SNATCH = (FIXTURES / "snatch.yml").read_text()
+# vertraging in de browser zelf, zodat typen gewoon doorgaat
+SLOW = """const real = window.fetch;
+window.fetch = async (url, options) => {
+  if (String(url).includes("/api/compose/")) await new Promise((r) => setTimeout(r, 700));
+  return real(url, options);
+};"""
+
+
+@pytest.fixture(params=BROWSERS)
+def page(request, root):
+    httpd = server.create(0, "127.0.0.1")
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    with playwright.sync_playwright() as p:
+        browser = getattr(p, request.param).launch()
+        page = browser.new_page(viewport={"width": 1440, "height": 900})
+        errors = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.base = f"http://127.0.0.1:{httpd.server_port}/"
+        page.server = root
+        yield page
+        browser.close()
+        httpd.shutdown()
+        assert not errors, errors
+
+
+def sign_in(page):
+    page.goto(page.base)
+    page.fill("input[name=user]", "job")
+    page.fill("input[name=password]", "glassos")
+    page.click("button[type=submit]")
+    page.get_by_role("button", name="Kiezen").first.click()
+    page.wait_for_selector("h1:has-text('Dashboard')")
+
+
+def paste_new(page, text):
+    page.goto(page.base + "#/app")
+    page.fill("textarea[name=compose]", text)
+    page.wait_for_selector("input[data-key$='|image']")
+
+
+def field(page, key):
+    return page.locator(f"[data-key='{key}']")
+
+
+def text(page):
+    return page.input_value("textarea[name=compose]")
+
+
+def settle(page):
+    page.wait_for_timeout(1500)
+
+
+def test_plakken_invullen_installeren_bewerken(page):
+    sign_in(page)
+    paste_new(page, SNATCH)
+    page.wait_for_function("document.querySelector('textarea').value.includes('${APPDATA}/sab/config')")
+    assert page.input_value("input[name=name]") == "snatch"
+    page.click("button:has-text('Installeren')")
+    page.wait_for_selector("text=Nog in te vullen")
+    field(page, "sabnzbd|volumes|1|host").press_sequentially("sab/incomplete", delay=10)
+    page.click("button[role=tab]:has-text('transmission')")
+    field(page, "transmission|environment|3|value").press_sequentially("geheim123", delay=10)
+    settle(page)
+    assert "PASS: geheim123" in text(page) and "TRANSMISSION_PASS=geheim123" in text(page)
+    assert "${APPDATA}/sab/incomplete:/incomplete-downloads" in text(page)
+    page.click("button:has-text('Installeren')")
+    page.wait_for_selector("[data-app=snatch]")
+    page.click("[data-app=snatch] [aria-label=Bewerken]")
+    page.wait_for_selector("input[data-key='sabnzbd|ports|0|host']")
+    field(page, "sabnzbd|ports|0|host").fill("9999")
+    settle(page)
+    page.click("button:has-text('Opslaan')")
+    page.wait_for_selector("[data-app=snatch]")
+    assert '"9999:8080"' in (page.server.path / "var/lib/glassos/apps/snatch/docker-compose.yml").read_text()
+
+
+def test_typen_met_trage_server(page):
+    page.add_init_script(SLOW)
+    sign_in(page)
+    paste_new(page, SNATCH)
+    page.click("button[role=tab]:has-text('transmission')")
+    password = field(page, "transmission|environment|3|value")
+    password.press_sequentially("wachtwoord", delay=400)
+    assert password.input_value() == "wachtwoord"
+    assert password.evaluate("e => e === document.activeElement")
+    page.wait_for_timeout(2500)
+    assert password.input_value() == "wachtwoord" and "PASS: wachtwoord\n" in text(page)
+    assert "TRANSMISSION_PASS=wachtwoord\n" in text(page)
+    password.fill("")
+    page.wait_for_timeout(2500)
+    assert "PASS: ${DC_PASS:?Vul DC_PASS in}" in text(page)
+
+
+def test_nieuwe_rij_tijdens_typen(page):
+    page.add_init_script(SLOW)
+    sign_in(page)
+    paste_new(page, "services:\n  web:\n    image: nginx\n")
+    page.click("[aria-label='Poorten: regel toevoegen']")
+    host = field(page, "web|ports|0|host")
+    host.wait_for()
+    host.press_sequentially("7000", delay=400)
+    container = field(page, "web|ports|0|container")
+    container.press_sequentially("80", delay=400)
+    assert container.evaluate("e => e === document.activeElement")
+    page.wait_for_timeout(2500)
+    assert '- "7000:80"' in text(page) and host.input_value() == "7000"
+
+
+def test_tekst_ongeldig_houdt_formulier(page):
+    sign_in(page)
+    paste_new(page, "services:\n  web:\n    image: nginx\n")
+    page.fill("textarea[name=compose]", "services:\n  web: [")
+    page.wait_for_selector("text=laatste geldige stand")
+    assert field(page, "web|image").input_value() == "nginx"
+
+
+def test_alle_paginas_openen(page):
+    sign_in(page)
+    for name in ("apps", "schijven", "schijven/sdb", "schijven/sdc", "gebruikers", "shares", "bestanden",
+                 "taakbeheer", "updates", "instellingen", "logboek", "dashboard"):
+        page.goto(page.base + "#/" + name)
+        page.wait_for_selector("main h1")
+        page.wait_for_timeout(300)
+        assert not page.locator(".toast.error").count(), (name, page.locator(".toast").all_inner_texts())

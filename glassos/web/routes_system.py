@@ -1,0 +1,170 @@
+"""Routes voor login, dashboard, gebruikers, shares, updates en de rest."""
+import socket
+from .server import COOKIE, route
+from ..apps import actions, appdata
+from ..core import jobs, log, paths, store
+from ..core.errors import Fout
+from ..system import (auth, files, metrics, packages, selfupdate, settings, shares, users, warnings)
+
+
+@route("GET", "/api/session", public=True)
+def session(request):
+    return {"user": request.user, "version": paths.version(), "host": socket.gethostname(),
+            "setup": bool(request.user) and not appdata.chosen()}
+
+
+@route("POST", "/api/login", public=True)
+def login(request):
+    token = auth.login(request.text("user").strip(), request.text("password"), request.address)
+    request.cookie = f"{COOKIE}={token}; Path=/; HttpOnly; SameSite=Strict; Max-Age={auth.LIFETIME}"
+
+
+@route("POST", "/api/logout")
+def logout(request):
+    auth.logout(request.handler.token())
+    request.cookie = f"{COOKIE}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0"
+
+
+@route("GET", "/api/dashboard")
+def dashboard(request):
+    apps = actions.overview()
+    return {"live": metrics.live(), "storage": metrics.storage(warnings.mounts()),
+            "apps": [{k: a[k] for k in ("name", "title", "url", "port", "logo", "state")} for a in apps]}
+
+
+@route("GET", "/api/warnings")
+def alerts(request):
+    try:
+        new = selfupdate.state()["new"]
+    except Fout:
+        new = None
+    return {"warnings": warnings.current(), "update": new["version"] if new else None}
+
+
+@route("GET", "/api/tasks")
+def tasks(request):
+    return {"apps": metrics.containers(actions.containers())}
+
+
+@route("GET", "/api/users")
+def list_users(request):
+    samba = shares.samba_users() if shares.installed() else []
+    return {"users": [{**u, "samba": u["name"] in samba} for u in users.listing()],
+            "installed": shares.installed(), "me": request.user}
+
+
+@route("POST", "/api/users")
+def change_user(request):
+    name, action = request.text("name"), request.text("action")
+    if action == "create":
+        users.create(name, request.text("password"), request.text("full"))
+    elif action == "change":
+        users.change(name, request.text("password"), request.text("full"))
+    elif action == "delete":
+        users.delete(name, request.user, request.get("home") is True)
+    else:
+        raise Fout("Onbekende actie")
+
+
+@route("GET", "/api/shares")
+def list_shares(request):
+    samba = shares.installed()
+    return {"installed": samba, "shares": shares.listing(), "users": [u["name"] for u in users.listing()],
+            "samba": shares.samba_users() if samba else [], "host": socket.gethostname(),
+            "job": jobs.get("apt").view() if jobs.get("apt") else None}
+
+
+@route("POST", "/api/shares/inspect")
+def inspect_share(request):
+    return shares.inspect(request.text("path"), request.get("write") or [])
+
+
+@route("POST", "/api/shares")
+def save_share(request):
+    shares.save(request.text("name"), request.text("path"), request.get("read") or [], request.get("write") or [],
+                request.get("own") is True, request.get("new") is True)
+
+
+@route("POST", "/api/shares/delete")
+def delete_share(request):
+    shares.delete(request.text("name"))
+
+
+@route("POST", "/api/shares/password")
+def share_password(request):
+    shares.set_password(request.text("user"), request.text("password"))
+
+
+@route("POST", "/api/install")
+def install(request):
+    packages.install(request.text("what"))
+
+
+@route("GET", "/api/files")
+def list_files(request):
+    return files.listing(request.query.get("path", "/"))
+
+
+@route("POST", "/api/files/folder")
+def folder(request):
+    files.make_folder(request.text("path"), request.text("name"))
+
+
+@route("POST", "/api/files/paste")
+def paste(request):
+    files.paste([str(s) for s in request.get("sources") or []], request.text("path"), request.get("move") is True)
+
+
+@route("GET", "/api/updates")
+def updates(request):
+    try:
+        own = selfupdate.state(0 if request.query.get("fresh") else 3600)
+    except Fout as error:
+        own = {"current": paths.version(), "new": None, "older": [],
+               "previous": store.config().get("vorige_versie"), "problem": str(error)}
+    job = jobs.get("apt")
+    apps = [{"name": a["name"], "title": a["title"]} for a in actions.overview() if a["update"]]
+    return {"glassos": own, "system": packages.upgradable(), "apps": apps, "job": job.view() if job else None}
+
+
+@route("POST", "/api/updates/glassos")
+def update_self(request):
+    selfupdate.install(request.text("version"))
+
+
+@route("POST", "/api/updates/rollback")
+def rollback(request):
+    selfupdate.rollback(request.text("version"))
+
+
+@route("POST", "/api/updates/refresh")
+def refresh(request):
+    packages.refresh()
+
+
+@route("POST", "/api/updates/system")
+def upgrade(request):
+    packages.upgrade()
+
+
+@route("GET", "/api/settings")
+def get_settings(request):
+    return {**settings.current(), "user": request.user}
+
+
+@route("POST", "/api/settings")
+def set_settings(request):
+    if "hostname" in request.body:
+        settings.set_hostname(request.text("hostname"))
+    if "timezone" in request.body:
+        settings.set_timezone(request.text("timezone"))
+
+
+@route("POST", "/api/password")
+def password(request):
+    settings.change_password(request.user, request.text("old"), request.text("new"), request.address)
+
+
+@route("GET", "/api/log")
+def read_log(request):
+    return {"entries": log.read()}

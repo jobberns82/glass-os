@@ -1,0 +1,69 @@
+name: Testen en uitbrengen
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pyyaml pytest playwright
+      - run: playwright install --with-deps chromium firefox webkit
+      - run: docker compose version
+      - run: pytest -q
+        env:
+          GLASSOS_BROWSERS: chromium firefox webkit
+      - run: ./bouw.sh
+      - name: Pakket echt installeren op Ubuntu
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --simulate ./dist/*.deb
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pakket
+          path: dist/*.deb
+
+  debian:
+    runs-on: ubuntu-24.04
+    container: debian:13
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pakket installeren op Debian 13
+        run: |
+          apt-get update
+          ./bouw.sh
+          apt-get install -y ./dist/*.deb
+          docker compose version
+          GLASSOS_ROOT=/tmp/x GLASSOS_DEV=1 timeout 5 python3 -m glassos || test $? = 124
+
+  release:
+    runs-on: ubuntu-24.04
+    needs: [test, debian]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: pakket
+          path: dist
+      - name: Release maken als VERSIE nieuw is
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(cat VERSIE)
+          if gh release view "v$VERSION" >/dev/null 2>&1; then exit 0; fi
+          awk -v v="$VERSION" '$0 ~ "^## " v {on=1; next} /^## / {on=0} on' CHANGELOG.md > notities.md
+          cp "dist/glassos_${VERSION}_all.deb" dist/glassos.deb
+          gh release create "v$VERSION" "dist/glassos_${VERSION}_all.deb" dist/glassos.deb \
+            --target "$GITHUB_SHA" --title "glassOS $VERSION" --notes-file notities.md

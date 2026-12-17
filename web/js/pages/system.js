@@ -1,0 +1,78 @@
+// Taakbeheer, logboek, instellingen en terminal.
+import { h, api, attempt, button, every, bytes, toast, formDialog } from "../core.js";
+
+export async function tasks(page) {
+  let sort = "cpu";
+  let data = { apps: [] };
+  const body = h("tbody");
+  const head = (key, label) => h("th", { class: key === "name" ? "" : "num", onclick: () => { sort = key; draw(); } }, label);
+  page.append(h("div", { class: "head" }, h("h1", {}, "Taakbeheer")), h("div", { class: "panel glass" },
+    h("table", {}, h("thead", {}, h("tr", {}, head("name", "App"), head("cpu", "Processor"), head("mem", "Geheugen"), head("net", "Netwerk"))), body)));
+  const order = (list, key) => [...list].sort((a, b) => key === "name" ? (a.service || a.name).localeCompare(b.service || b.name) : b[key] - a[key]);
+  const row = (item, label, kind) => h("tr", { class: kind }, h("td", {}, label), h("td", { class: "num" }, `${item.cpu.toFixed(1)}%`),
+    h("td", { class: "num" }, bytes(item.mem)), h("td", { class: "num" }, `${bytes(item.net)}/s`));
+  function draw() {
+    body.replaceChildren(...order(data.apps, sort).flatMap((app) => [row(app, h("b", {}, app.name), ""),
+      ...(app.containers.length > 1 ? order(app.containers, sort).map((c) => row(c, c.service || c.name, "sub")) : [])]));
+    if (!data.apps.length) body.replaceChildren(h("tr", {}, h("td", { class: "soft", colspan: 4 }, "Er draaien geen containers")));
+  }
+  const load = async () => { data = await api("/api/tasks"); draw(); };
+  await load();
+  every(page, 3000, load);
+}
+
+export async function log(page) {
+  const list = h("div", { class: "rows" });
+  page.append(h("div", { class: "head" }, h("h1", {}, "Logboek")), h("div", { class: "panel glass" }, list));
+  const { entries } = await api("/api/log");
+  list.replaceChildren(...entries.map((e) => h("div", { class: "row" },
+    h("span", { class: "small soft", style: "width:140px;flex:none" }, new Date(e.tijd * 1000).toLocaleString("nl-NL", { dateStyle: "short", timeStyle: "medium" })),
+    h("span", { class: "small soft", style: "width:90px;flex:none" }, e.soort),
+    h("span", { style: e.niveau === "fout" ? "color:var(--red)" : "" }, e.tekst))));
+}
+
+export async function settings(page) {
+  const [data, disks] = await Promise.all([api("/api/settings"), api("/api/disks")]);
+  const hostname = h("input", { value: data.hostname, name: "hostname" });
+  const zone = h("select", { name: "timezone" }, data.timezones.map((z) => h("option", { value: z }, z)));
+  zone.value = data.timezone;
+  const mounts = disks.disks.filter((d) => !d.system).flatMap((d) => d.parts.filter((p) => p.mounts.length && /^(ext|xfs|btrfs)/.test(p.fstype)).map((p) => p.mounts[0]));
+  const appdata = h("select", { name: "appdata" }, h("option", { value: "" }, "Systeemschijf"), mounts.map((m) => h("option", { value: m }, m)));
+  if (disks.appdata && !mounts.includes(disks.appdata)) appdata.append(h("option", { value: disks.appdata }, `${disks.appdata} (niet aangekoppeld)`));
+  appdata.value = disks.appdata;
+  const card = (title, content, action) => h("div", { class: "panel glass stack" }, h("h2", {}, title), content, h("div", {}, action));
+  page.append(h("div", { class: "head" }, h("h1", {}, "Instellingen")), h("div", { class: "grid", style: "grid-template-columns:repeat(auto-fit,minmax(300px,1fr));align-items:start" },
+    card("Servernaam", hostname, button("Opslaan", () => attempt(() => api("/api/settings", { hostname: hostname.value }), "Opgeslagen"))),
+    card("Tijdzone", zone, button("Opslaan", () => attempt(() => api("/api/settings", { timezone: zone.value }), "Opgeslagen"))),
+    card("Appdata", [appdata, h("div", { class: "small soft" }, "Wijzigen verplaatst niets. Bestaande apps blijven op hun plek.")],
+      button("Opslaan", () => attempt(() => api("/api/appdata", { mount: appdata.value }), "Opgeslagen"))),
+    card("Wachtwoord", h("div", { class: "soft" }, data.user), button("Wijzigen", () => formDialog("Wachtwoord wijzigen",
+      [{ name: "old", label: "Huidig wachtwoord", type: "password" }, { name: "new", label: "Nieuw wachtwoord", type: "password" }], "Wijzigen",
+      async (v) => { await api("/api/password", v); toast("Wachtwoord gewijzigd"); })))));
+}
+
+// Verbind een xterm met de server. Zonder container vraagt de server eerst het wachtwoord.
+export function connect(box, container = "") {
+  const term = new window.Terminal({ cursorBlink: true, fontSize: 13, theme: { background: "#10141f" } });
+  const fit = new window.FitAddon.FitAddon();
+  term.loadAddon(fit);
+  term.open(box);
+  const socket = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws/terminal?container=${encodeURIComponent(container)}`);
+  socket.binaryType = "arraybuffer";
+  const send = (value) => socket.readyState === 1 && socket.send(JSON.stringify(value));
+  const resize = () => { if (box.isConnected) { fit.fit(); send({ size: [term.cols, term.rows] }); } };
+  socket.onmessage = (e) => term.write(new Uint8Array(e.data));
+  term.onData((data) => { send({ in: data }); if (data === "\r") setTimeout(resize, 300); });
+  socket.onclose = () => term.write("\r\n[verbinding gesloten]\r\n");
+  socket.onopen = () => { setTimeout(resize, 100); term.focus(); };
+  const observer = new ResizeObserver(resize);
+  observer.observe(box);
+  return () => { observer.disconnect(); socket.close(); term.dispose(); };
+}
+
+export async function terminal(page) {
+  const box = h("div", { class: "terminal" });
+  page.append(h("div", { class: "head" }, h("h1", {}, "Terminal")), box);
+  const stop = connect(box);
+  addEventListener("hashchange", stop, { once: true });
+}

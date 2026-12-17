@@ -1,0 +1,14 @@
+[Unit]
+Description=glassOS beheerpaneel
+After=network.target docker.service
+Wants=docker.service
+
+[Service]
+WorkingDirectory=/usr/lib/glassos
+ExecStart=/usr/bin/python3 -m glassos
+Restart=always
+RestartSec=3
+Environment=PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+
+[Install]
+WantedBy=multi-user.target

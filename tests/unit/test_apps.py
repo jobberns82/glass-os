@@ -1,0 +1,75 @@
+from conftest import FIXTURES, finish
+import pytest
+from glassos.apps import actions, store, updates
+
+from glassos.core import jobs, run
+from glassos.core.errors import Fout
+
+SIMPLE = "services:\n  web:\n    image: nginx\n    ports:\n      - \"8080:80\"\n"
+
+
+def test_installeren_bewaren_en_vorige_versie(root):
+    finish(actions.save("web", SIMPLE, {"title": "Web"}, True))
+    assert jobs.get("app:web").state == "klaar"
+    finish(actions.save("web", SIMPLE.replace("8080", "9090"), {}, False))
+    assert "8080" in (store.folder("web") / store.PREVIOUS).read_text()
+    app = actions.overview()[0]
+    assert app["port"] == 9090 and app["state"] == "aan"
+
+
+def test_afgekeurde_compose_houdt_vorige_actief(root):
+    finish(actions.save("web", SIMPLE, {}, True))
+    root.fake.fail["config -q"] = "service \"web\" has neither an image nor a build context specified"
+    with pytest.raises(Fout, match="geen image"):
+        actions.save("web", SIMPLE + "# nieuw\n", {}, False)
+    assert store.read("web") == SIMPLE
+
+
+def test_verplichte_velden(root):
+    with pytest.raises(Fout, match="DC_PASS"):
+        actions.save("snatch", (FIXTURES / "snatch.yml").read_text(), {}, True)
+
+
+def test_een_taak_per_app(root):
+    import threading
+    gate = threading.Event()
+    job = jobs.start("app:x", "x", lambda j: gate.wait(5))
+    with pytest.raises(Fout, match="loopt al"):
+        jobs.start("app:x", "y", lambda j: None)
+    gate.set()
+    finish(job)
+
+
+def test_fout_in_gewone_taal(root):
+    root.fake.fail["up -d"] = "Bind for 0.0.0.0:80 failed: port is already allocated"
+    job = finish(actions.save("web", SIMPLE, {}, True))
+    assert job.state == "mislukt" and "al in gebruik" in job.error
+
+
+def test_ongeldige_naam(root):
+    for name in ("../x", "-x", "X", "a b", ""):
+        with pytest.raises(Fout):
+            actions.save(name, SIMPLE, {}, True)
+
+
+def test_app_wacht_op_appdata_schijf(root):
+    finish(actions.save("web", SIMPLE, {}, True))
+    store.set_meta("web", appdata=str(root.path / "mnt/Weg/appdata"))
+    job = finish(actions.action("web", "start"))
+    assert job.state == "mislukt" and "niet aangekoppeld" in job.error
+
+
+def test_update_gevonden(root, monkeypatch):
+    finish(actions.save("web", SIMPLE, {}, True))
+    original = root.fake.docker
+
+    def docker(args):
+        if args[1] == "inspect":
+            return run.Result(0, "sha256:old")
+        if args[1:3] == ["image", "inspect"]:
+            return run.Result(0, "sha256:new")
+        return original(args)
+
+    monkeypatch.setattr(root.fake, "docker", docker)
+    updates.check()
+    assert store.meta("web")["update"]
