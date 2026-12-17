@@ -1,5 +1,8 @@
 # Wijzigingen
 
+## 1.3.0
+- Mobiel: het menu zit achter een menuknop in plaats van een rij icoontjes, met de namen van de pagina's, de dag/nacht-schakelaar en Uitloggen.
+
 ## 1.2.0
 - Apps: horizontale tegels zoals op de andere pagina's, met het logo links en de naam, status en het adres ernaast.
 - Apps: volgorde wijzigen door een tegel te slepen (muis: klikken en slepen; iPhone/iPad: even vasthouden en slepen). De volgorde geldt op elk apparaat en ook op het dashboard.

@@ -53,14 +53,20 @@ function shell() {
   const view = h("div");
   main.append(banners, view);
   const links = NAV.map(([id, symbol, label]) => h("a", { href: `#/${id}`, title: label, "data-id": id }, icon(symbol), h("span", {}, label)));
+  // Op een smal scherm klapt het menu achter de menuknop.
+  const toggle = (open) => { side.classList.toggle("open", open); burger.setAttribute("aria-expanded", String(open)); };
+  const burger = h("button", { type: "button", class: "icon burger", title: "Menu", "aria-label": "Menu", "aria-expanded": "false",
+    onclick: () => toggle(!side.classList.contains("open")) }, icon("menu"));
   const side = h("nav", { class: "side glass" },
-    h("div", { class: "brand" }, h("img", { src: "logo.svg", alt: "" }), h("span", { class: "word" }, h("span", { class: "thin" }, "glass"), "OS")), links,
-    h("div", { class: "foot" }, themeSwitch(),
-      h("button", { type: "button", class: "out", title: "Uitloggen", onclick: async () => { await attempt(() => api("/api/logout", {})); start(); } }, icon("logout"), h("span", {}, "Uitloggen"))));
+    h("div", { class: "brand" }, h("img", { src: "logo.svg", alt: "" }), h("span", { class: "word" }, h("span", { class: "thin" }, "glass"), "OS")), burger,
+    h("div", { class: "items" }, links,
+      h("div", { class: "foot" }, themeSwitch(),
+        h("button", { type: "button", class: "out", title: "Uitloggen", onclick: async () => { await attempt(() => api("/api/logout", {})); start(); } }, icon("logout"), h("span", {}, "Uitloggen")))));
   root.replaceChildren(h("div", { class: "shell" }, side, main));
   const route = () => {
     const [id = "dashboard", ...rest] = location.hash.replace(/^#\//, "").split("/");
     document.querySelectorAll("dialog, .menu").forEach((d) => d.remove());
+    toggle(false);
     const page = h("section");
     view.replaceChildren(page);
     const known = id === "app" ? editor : NAV.find((n) => n[0] === id)?.[3] || dashboard;

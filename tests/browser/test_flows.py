@@ -209,3 +209,17 @@ def test_tegels_slepen(page):
     page.wait_for_selector(".tile >> nth=2")
     assert names() == ["een", "twee", "drie"]
     assert page.url.endswith("#/apps")
+
+
+def test_mobiel_menu(page):
+    page.set_viewport_size({"width": 390, "height": 760})
+    sign_in(page)
+    page.wait_for_selector(".side .burger")
+    assert not page.locator(".side a[data-id=apps]").is_visible()
+    page.click(".side .burger")
+    assert page.locator(".side a[data-id=apps]").is_visible()
+    page.click(".side a[data-id=apps]")
+    page.wait_for_selector("h1:has-text('Apps')")
+    assert not page.locator(".side a[data-id=apps]").is_visible()
+    page.set_viewport_size({"width": 1300, "height": 800})
+    assert page.locator(".side a[data-id=apps]").is_visible() and not page.locator(".side .burger").is_visible()
