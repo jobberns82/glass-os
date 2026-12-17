@@ -1,5 +1,9 @@
 # Wijzigingen
 
+## 1.0.2
+- Apps: beeldmerk gecentreerd op de tegel.
+- Apps: de knoppen op een tegel verschijnen bij aanwijzen met de muis.
+
 ## 1.0.1
 - Instellingen: blokken even breed en hoog, knoppen op één lijn.
 - Keuzelijsten zijn even hoog als invoervelden.

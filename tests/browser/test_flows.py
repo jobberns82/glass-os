@@ -142,3 +142,26 @@ def test_instellingen_uitgelijnd(page):
     assert len({tuple(s) for s in sizes}) == 1
     heights = page.eval_on_selector_all(".card input, .card select", "els => els.map(e => e.offsetHeight)")
     assert max(heights) - min(heights) <= 1
+
+
+def test_apptegel(page):
+    sign_in(page)
+    page.goto(page.url.split("#")[0] + "#/apps")
+    page.wait_for_selector(".head .btn.primary")
+    page.wait_for_load_state("networkidle", timeout=2000)
+    # Een proeftegel met dezelfde opbouw, ook met de knop Bijwerken.
+    page.evaluate("""() => document.querySelector('.tiles').innerHTML =
+        '<div class="tile glass"><div class="tools"><button>x</button></div><span class="logo" style="display:block"></span>'
+        + '<div class="name cut">AppDeck</div><button class="badge">● Bijwerken</button></div>'""")
+    box = lambda s: page.locator(s).bounding_box()
+    tile, logo, name, badge = box(".tile"), box(".tile .logo"), box(".tile .name"), box(".tile .badge")
+    assert abs((logo["y"] + logo["height"] / 2) - (tile["y"] + tile["height"] / 2)) <= 2
+    assert box(".tile .tools")["y"] + box(".tile .tools")["height"] <= logo["y"] + 2
+    assert name["y"] >= logo["y"] + logo["height"] and name["y"] + name["height"] <= badge["y"] + 2
+    opacity = "e => getComputedStyle(e).opacity"
+    page.mouse.move(0, 0)
+    page.wait_for_timeout(300)
+    assert page.locator(".tile .tools").evaluate(opacity) == "0"
+    page.hover(".tile")
+    page.wait_for_timeout(300)
+    assert page.locator(".tile .tools").evaluate(opacity) == "1"
