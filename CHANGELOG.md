@@ -1,5 +1,9 @@
 # Wijzigingen
 
+## 1.0.1
+- Instellingen: blokken even breed en hoog, knoppen op één lijn.
+- Keuzelijsten zijn even hoog als invoervelden.
+
 ## 1.0.0
 Eerste versie.
 

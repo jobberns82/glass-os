@@ -40,8 +40,8 @@ export async function settings(page) {
   const appdata = h("select", { name: "appdata" }, h("option", { value: "" }, "Systeemschijf"), mounts.map((m) => h("option", { value: m }, m)));
   if (disks.appdata && !mounts.includes(disks.appdata)) appdata.append(h("option", { value: disks.appdata }, `${disks.appdata} (niet aangekoppeld)`));
   appdata.value = disks.appdata;
-  const card = (title, content, action) => h("div", { class: "panel glass stack" }, h("h2", {}, title), content, h("div", {}, action));
-  page.append(h("div", { class: "head" }, h("h1", {}, "Instellingen")), h("div", { class: "grid", style: "grid-template-columns:repeat(auto-fit,minmax(300px,1fr));align-items:start" },
+  const card = (title, content, action) => h("div", { class: "panel glass card" }, h("h2", {}, title), content, h("div", { class: "foot" }, action));
+  page.append(h("div", { class: "head" }, h("h1", {}, "Instellingen")), h("div", { class: "grid cards" },
     card("Servernaam", hostname, button("Opslaan", () => attempt(() => api("/api/settings", { hostname: hostname.value }), "Opgeslagen"))),
     card("Tijdzone", zone, button("Opslaan", () => attempt(() => api("/api/settings", { timezone: zone.value }), "Opgeslagen"))),
     card("Appdata", [appdata, h("div", { class: "small soft" }, "Wijzigen verplaatst niets. Bestaande apps blijven op hun plek.")],

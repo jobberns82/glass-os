@@ -132,3 +132,13 @@ def test_alle_paginas_openen(page):
         page.wait_for_selector("main h1")
         page.wait_for_timeout(300)
         assert not page.locator(".toast.error").count(), (name, page.locator(".toast").all_inner_texts())
+
+
+def test_instellingen_uitgelijnd(page):
+    sign_in(page)
+    page.goto(page.url.split("#")[0] + "#/instellingen")
+    page.wait_for_selector(".card >> nth=3")
+    sizes = page.eval_on_selector_all(".card", "els => els.map(e => [e.offsetWidth, e.offsetHeight])")
+    assert len({tuple(s) for s in sizes}) == 1
+    heights = page.eval_on_selector_all(".card input, .card select", "els => els.map(e => e.offsetHeight)")
+    assert max(heights) - min(heights) <= 1

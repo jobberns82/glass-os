@@ -13,6 +13,12 @@ input, select, textarea {
   font: inherit; color: var(--text); background: var(--field); border: 1px solid var(--line);
   border-radius: 9px; padding: 6px 10px; min-width: 0; width: 100%; outline: none;
 }
+/* Zonder eigen weergave van de browser is een keuzelijst even hoog als een invoerveld. */
+select {
+  appearance: none; -webkit-appearance: none; padding-right: 28px;
+  background-image: linear-gradient(45deg, transparent 50%, var(--soft) 50%), linear-gradient(135deg, var(--soft) 50%, transparent 50%);
+  background-position: right 14px center, right 9px center; background-size: 5px 5px; background-repeat: no-repeat;
+}
 input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 input[type="checkbox"] { width: auto; accent-color: var(--accent); }
 input.need { border-color: var(--amber); }
@@ -46,6 +52,10 @@ main { padding: 16px 22px 40px; min-width: 0; max-width: 1500px; width: 100%; ma
 .panel { padding: 12px 14px; margin-bottom: 12px; }
 .grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); margin-bottom: 12px; }
 .grid > .panel { margin: 0; }
+.grid.cards { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 1fr; }
+.card { display: flex; flex-direction: column; gap: 10px; }
+.card > .foot { margin-top: auto; }
+@media (max-width: 700px) { .grid.cards { grid-template-columns: minmax(0, 1fr); } }
 .rows > .row { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 3px 0; }
 .rows > .row + .row { border-top: 1px solid var(--line); }
 .cut { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
