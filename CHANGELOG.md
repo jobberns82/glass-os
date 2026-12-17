@@ -1,5 +1,8 @@
 # Wijzigingen
 
+## 1.1.1
+- Apps: klikken op het logo of de naam van een tegel opent de app weer; voorheen werkte alleen een leeg deel van de tegel.
+
 ## 1.1.0
 - Instellingen: back-up van apps (compose, naam, link, logo) en shares in één bestand, zonder appdata. Terugzetten slaat bestaande apps en shares over en start apps die aan stonden.
 - Instellingen: server herstarten en afsluiten, elk met bevestiging. Na een herstart laadt de pagina vanzelf opnieuw.

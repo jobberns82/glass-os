@@ -157,7 +157,7 @@ def test_apptegel(page):
     page.wait_for_load_state("networkidle", timeout=2000)
     # Een proeftegel met dezelfde opbouw, met een update.
     page.evaluate("""() => document.querySelector('.tiles').innerHTML =
-        '<div class="tile glass"><div class="tools"><button>x</button></div>'
+        '<div class="tile glass"><a class="open" href="#"></a><div class="tools"><button>x</button></div>'
         + '<span class="mark"><span class="logo" style="display:block"></span><button class="badge"></button></span>'
         + '<div class="name cut">AppDeck</div></div>'""")
     box = lambda s: page.locator(s).bounding_box()
@@ -175,3 +175,10 @@ def test_apptegel(page):
     page.hover(".tile")
     page.wait_for_timeout(300)
     assert page.locator(".tile .tools").evaluate(opacity) == "1"
+    # logo en naam openen de app; de stip en de knoppen blijven eigen knoppen
+    hit = "([x, y]) => document.elementFromPoint(x, y).className"
+    middle = lambda b: [b["x"] + b["width"] / 2, b["y"] + b["height"] / 2]
+    assert page.evaluate(hit, middle(logo)) == "open"
+    assert page.evaluate(hit, middle(name)) == "open"
+    assert page.evaluate(hit, middle(badge)) == "badge"
+    assert page.evaluate(hit, middle(box(".tile .tools button"))) != "open"
