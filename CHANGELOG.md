@@ -1,5 +1,8 @@
 # Wijzigingen
 
+## 1.0.3
+- App-updates worden weer herkend. Na het ophalen van een nieuw image vergeleek glassOS het oude image met zichzelf.
+
 ## 1.0.2
 - Apps: beeldmerk gecentreerd op de tegel.
 - Apps: de knoppen op een tegel verschijnen bij aanwijzen met de muis.

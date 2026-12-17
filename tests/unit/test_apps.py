@@ -63,13 +63,34 @@ def test_update_gevonden(root, monkeypatch):
     finish(actions.save("web", SIMPLE, {}, True))
     original = root.fake.docker
 
+    asked = []
+
     def docker(args):
         if args[1] == "inspect":
-            return run.Result(0, "sha256:old")
+            return run.Result(0, "nginx:latest sha256:old\n")
         if args[1:3] == ["image", "inspect"]:
-            return run.Result(0, "sha256:new")
+            asked.append(args[-1])
+            return run.Result(0, "sha256:new" if args[-1] == "nginx:latest" else "sha256:old")
+        if args[1] == "ps":  # na het ophalen toont docker ps het oude image-ID
+            return run.Result(0, original(args).out.replace('"Image":"nginx:latest"', '"Image":"sha256:old"'))
         return original(args)
 
     monkeypatch.setattr(root.fake, "docker", docker)
     updates.check()
-    assert store.meta("web")["update"]
+    assert store.meta("web")["update"] and asked == ["nginx:latest"]
+
+
+def test_geen_update(root, monkeypatch):
+    finish(actions.save("web", SIMPLE, {}, True))
+    original = root.fake.docker
+
+    def docker(args):
+        if args[1] == "inspect":
+            return run.Result(0, "nginx:latest sha256:same\n")
+        if args[1:3] == ["image", "inspect"]:
+            return run.Result(0, "sha256:same")
+        return original(args)
+
+    monkeypatch.setattr(root.fake, "docker", docker)
+    updates.check()
+    assert not store.meta("web")["update"]

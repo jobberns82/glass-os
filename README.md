@@ -1,6 +1,6 @@
 # glassOS
 
-Visueel beheerpaneel voor een thuisserver met Debian 13 of Ubuntu 24.04 en nieuwer. Versie 1.0.2.
+Visueel beheerpaneel voor een thuisserver met Debian 13 of Ubuntu 24.04 en nieuwer. Versie 1.0.3.
 
 ## Installeren (één keer)
 

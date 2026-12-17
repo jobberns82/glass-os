@@ -5,9 +5,14 @@ from ..core import jobs, log, run
 
 def outdated(name):
     for container in actions.containers().get(name, []):
-        current = run.run(["docker", "inspect", "-f", "{{.Image}}", container["name"]], timeout=30)
-        latest = run.run(["docker", "image", "inspect", "-f", "{{.Id}}", container["image"]], timeout=30)
-        if current.ok and latest.ok and current.out.strip() != latest.out.strip():
+        # Na het ophalen toont 'docker ps' bij een oude container het image-ID in plaats van de naam,
+        # dus de naam komt uit de container zelf.
+        current = run.run(["docker", "inspect", "-f", "{{.Config.Image}} {{.Image}}", container["name"]], timeout=30)
+        if not current.ok or len(current.out.split()) != 2:
+            continue
+        image, running = current.out.split()
+        latest = run.run(["docker", "image", "inspect", "-f", "{{.Id}}", image], timeout=30)
+        if latest.ok and running != latest.out.strip():
             return True
     return False
 
