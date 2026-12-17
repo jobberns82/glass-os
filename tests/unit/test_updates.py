@@ -17,6 +17,7 @@ def github(root, monkeypatch):
     monkeypatch.setattr(selfupdate, "fetch", lambda url: json.dumps(data).encode() if "api." in url else b"!<arch>\nx")
     monkeypatch.setattr(paths, "version", lambda: "1.1.0")
     selfupdate._cache[:] = [0, []]
+    selfupdate._failed[:] = [0]
     return root
 
 
