@@ -144,7 +144,7 @@ def format_disk(job, device, code, data_confirmed, partitions=None):
         if created["fstype"] != "ext4" or not created["uuid"]:
             raise Fout("Na het formatteren is het bestandssysteem niet leesbaar")
         step(job, ["e2fsck", "-n", path], "Controle van het nieuwe bestandssysteem mislukt")
-        mount(job, path, item["label"], fresh=True)
+        mount(job, path, fresh=True)  # naam volgt het label; bezet krijgt het een nummer erachter
 
 
 def suggest_mountpoint(label, fallback="schijf"):
@@ -164,7 +164,8 @@ def check_mountpoint(target):
     if not name or "/" in name or name in (".", "..") or not name.isprintable():
         raise Fout("Kies een naam direct onder /mnt")
     folder = paths.p(target)
-    if folder.is_dir() and (os.path.ismount(folder) or any(folder.iterdir())):
+    taken = target in {e["target"] for e in fstab.entries()}
+    if taken or (folder.is_dir() and (os.path.ismount(folder) or any(folder.iterdir()))):
         raise Fout(f"{target} is al in gebruik of niet leeg")
     return target
 

@@ -1,5 +1,9 @@
 # Wijzigingen
 
+## 1.3.1
+- Schijven: een aankoppelpunt van een schijf die even niet is aangesloten, wordt niet meer aan een andere schijf gegeven.
+- Schijven: formatteren met een naam die al in gebruik is, geeft de nieuwe schijf een nummer erachter in plaats van na het wissen te stoppen.
+
 ## 1.3.0
 - Mobiel: het menu zit achter een menuknop in plaats van een rij icoontjes, met de namen van de pagina's, de dag/nacht-schakelaar en Uitloggen.
 

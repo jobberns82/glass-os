@@ -143,3 +143,11 @@ def test_niet_netjes_afgekoppeld_vraagt_eerst(root, monkeypatch):
         run_job(lambda j: ops.mount(j, "/dev/sdb1"))
     run_job(lambda j: ops.mount(j, "/dev/sdb1", journal=True))
     assert "bbbb-media" in fstab.read()
+
+
+def test_naam_van_afwezige_schijf_blijft_gereserveerd(root):
+    fstab.add("weg-1234", "/mnt/Films", "ext4")  # schijf zit niet aangesloten, map is leeg
+    with pytest.raises(Fout, match="al in gebruik"):
+        run_job(lambda j: ops.mount(j, "/dev/sdb1", "Films"))
+    run_job(lambda j: ops.format_disk(j, "/dev/sdc", "ABCD", False, [{"label": "Films", "gb": 0}]))
+    assert "UUID=new-sdc1 /mnt/Films\\0402 ext4" in fstab.read()
