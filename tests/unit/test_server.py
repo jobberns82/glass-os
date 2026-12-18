@@ -83,7 +83,7 @@ def test_share_raakt_bestaande_data_niet(root, monkeypatch):
         return info
 
     monkeypatch.setattr(shares.os, "stat", stat)
-    assert "kunnen er nu niet in schrijven" in shares.inspect("/mnt/Media 2", ["job"])["warning"]
+    assert "Geen schrijftoegang" in shares.inspect("/mnt/Media 2", ["job"])["warning"]
     request_()
     assert not changed
     request_(take_ownership=True, new=False)

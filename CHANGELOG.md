@@ -1,5 +1,8 @@
 # Wijzigingen
 
+## 1.3.2
+- Shares: kortere, technische melding als er geen schrijftoegang is; "Eigenaar wijzigen naar schrijver (recursief)" staat dan standaard aan.
+
 ## 1.3.1
 - Schijven: een aankoppelpunt van een schijf die even niet is aangesloten, wordt niet meer aan een andere schijf gegeven.
 - Schijven: formatteren met een naam die al in gebruik is, geeft de nieuwe schijf een nummer erachter in plaats van na het wissen te stoppen.

@@ -46,7 +46,7 @@ def inspect(path, writers):
     empty = not any(paths.p(path).iterdir())
     system_owned = info.st_uid < 1000
     return {"owner": owner, "uid": info.st_uid, "empty": empty, "warning": (
-        f"De map is van {owner}. De gekozen gebruikers kunnen er nu niet in schrijven."
+        f"Eigenaar: {owner}. Geen schrijftoegang voor deze share."
         if writers and system_owned and not empty else "")}
 
 

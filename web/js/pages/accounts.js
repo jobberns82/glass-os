@@ -54,7 +54,7 @@ function editShare(data, share, done) {
   const path = h("input", { value: share?.path || "", placeholder: "/mnt/Media", "aria-label": "Map", onchange: () => check() });
   const rights = {};
   const state = h("div");
-  const own = h("input", { type: "checkbox" });
+  const own = h("input", { type: "checkbox", checked: true });
   const rows = data.users.map((user) => {
     const select = h("select", { style: "width:auto", "aria-label": user, onchange: () => check() }, [["", "geen toegang"], ["read", "lezen"], ["write", "lezen en schrijven"]].map(([v, t]) => h("option", { value: v }, t)));
     select.value = share?.write.includes(user) ? "write" : share?.read.includes(user) ? "read" : "";
@@ -67,8 +67,8 @@ function editShare(data, share, done) {
     if (!path.value) return state.replaceChildren();
     try {
       const info = await api("/api/shares/inspect", { path: path.value, write: chosen("write") });
-      state.replaceChildren(h("div", { class: "note" }, `Huidige eigenaar: ${info.owner}. ${info.warning}`,
-        info.warning ? h("label", { class: "check", style: "white-space:normal" }, own, "Maak de eerste schrijver eigenaar van de map en alle bestanden erin") : null));
+      state.replaceChildren(h("div", { class: "note" }, info.warning || `Eigenaar: ${info.owner}`,
+        info.warning ? h("label", { class: "check", style: "white-space:normal" }, own, "Eigenaar wijzigen naar schrijver (recursief)") : null));
     } catch (error) { state.replaceChildren(h("div", { class: "note error" }, error.message)); }
   }
   const box = dialog(share ? `Share ${share.name}` : "Nieuwe share", h("div", { class: "stack" },
