@@ -76,8 +76,8 @@ function tile(app) {
   const state = app.state === "aan" ? "Actief" : app.state === "deels" ? "Deels actief" : "Gestopt";
   return h("div", { class: "tile glass", "data-app": app.name },
     link ? h("a", { class: "open", href: link, target: "_blank", rel: "noopener", draggable: "false", title: `${app.title} openen`, "aria-label": `${app.title} openen` }) : null,
-    h("span", { class: "mark" }, logo(app, 44),
-      app.update ? h("button", { type: "button", class: "badge", title: "Bijwerken", "aria-label": `${app.title} bijwerken`, onclick: () => act(app.name, "update") }) : null),
+    logo(app, 44),
+    app.update ? h("button", { type: "button", class: "badge", title: "Bijwerken", "aria-label": `${app.title} bijwerken`, onclick: () => act(app.name, "update") }, icon("update")) : null,
     h("div", { class: "text" }, h("div", { class: "name cut" }, app.title),
       h("div", { class: "small soft cut" }, h("span", { class: `dot status ${app.state}`, title: state }), link ? new URL(link).host : state)),
     h("div", { class: "tools" }, iconButton("edit", "Bewerken", () => { location.hash = `#/app/${app.name}`; }),

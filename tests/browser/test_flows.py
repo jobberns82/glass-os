@@ -158,7 +158,7 @@ def test_apptegel(page):
     # Een proeftegel met dezelfde opbouw, met een update.
     page.evaluate("""() => document.querySelector('.tiles').innerHTML =
         '<div class="tile glass"><a class="open" href="#"></a>'
-        + '<span class="mark"><span class="logo" style="width:44px;height:44px"></span><button class="badge"></button></span>'
+        + '<span class="logo" style="width:44px;height:44px"></span><button class="badge"></button>'
         + '<div class="text"><div class="name cut">AppDeck</div><div class="small soft cut">host:5620</div></div>'
         + '<div class="tools"><button>x</button></div></div>'""")
     box = lambda s: page.locator(s).bounding_box()
@@ -168,9 +168,9 @@ def test_apptegel(page):
     assert abs((logo["y"] + logo["height"] / 2) - (tile["y"] + tile["height"] / 2)) <= 2
     assert name["x"] >= logo["x"] + logo["width"]
     assert box(".tile .tools")["x"] >= name["x"]
-    # de stip zit op de rechterbovenhoek van het beeldmerk
-    assert abs((badge["x"] + badge["width"] / 2) - (logo["x"] + logo["width"])) <= 4
-    assert abs((badge["y"] + badge["height"] / 2) - logo["y"]) <= 4
+    # het update-rondje zit binnen de tegel, in de rechterbovenhoek
+    assert 0 < tile["x"] + tile["width"] - (badge["x"] + badge["width"]) <= 10
+    assert 0 < badge["y"] - tile["y"] <= 10
     opacity = "e => getComputedStyle(e).opacity"
     page.mouse.move(0, 0)
     page.wait_for_timeout(300)
@@ -178,7 +178,7 @@ def test_apptegel(page):
     page.hover(".tile")
     page.wait_for_timeout(300)
     assert page.locator(".tile .tools").evaluate(opacity) == "1"
-    # logo en naam openen de app; de stip en de knoppen blijven eigen knoppen
+    # logo en naam openen de app; het update-rondje en de knoppen blijven eigen knoppen
     hit = "([x, y]) => document.elementFromPoint(x, y).className"
     middle = lambda b: [b["x"] + b["width"] / 2, b["y"] + b["height"] / 2]
     assert page.evaluate(hit, middle(logo)) == "open"

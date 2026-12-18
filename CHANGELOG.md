@@ -1,5 +1,8 @@
 # Wijzigingen
 
+## 1.4.2
+- Apps: een beschikbare update staat als klein rondje met update-icoon in de rechterbovenhoek van de tegel, in plaats van een stip op het logo.
+
 ## 1.4.1
 - Icoon voor het beginscherm (iPhone en Android) en een manifest: vanaf het beginscherm opent glassOS als eigen venster.
 
