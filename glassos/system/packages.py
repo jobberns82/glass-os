@@ -3,7 +3,8 @@ import re
 from ..core import jobs, run
 from ..core.errors import Fout
 
-ALLOWED = {"samba": ["samba"], "smart": ["smartmontools"], "ntfs": ["ntfs-3g"]}
+# avahi-daemon en wsdd2 maken shares zichtbaar in Finder en Verkenner
+ALLOWED = {"samba": ["samba", "avahi-daemon", "wsdd2"], "smart": ["smartmontools"], "ntfs": ["ntfs-3g"]}
 ENV = {"DEBIAN_FRONTEND": "noninteractive"}
 APT = ["apt-get", "-o", "Dpkg::Options::=--force-confold", "-o", "DPkg::Lock::Timeout=300"]
 

@@ -93,6 +93,16 @@ def test_share_raakt_bestaande_data_niet(root, monkeypatch):
     assert (root.path / "etc/samba/smb.conf").read_text().count(shares.INCLUDE) == 1
 
 
+def test_shares_zichtbaar_in_netwerk(monkeypatch):
+    from glassos.system import packages
+    assert {"avahi-daemon", "wsdd2"} <= set(packages.ALLOWED["samba"])
+    monkeypatch.setattr(shares.paths, "DEV", False)
+    monkeypatch.setattr(shares.shutil, "which", lambda name: name != "wsdd2" and f"/usr/sbin/{name}")
+    assert not shares.visible()
+    monkeypatch.setattr(shares.shutil, "which", lambda name: f"/usr/sbin/{name}")
+    assert shares.visible()
+
+
 def test_share_buiten_toegestane_mappen(root):
     for path in ("/etc", "/", "/mnt", "/mnt/../etc"):
         with pytest.raises(Fout):

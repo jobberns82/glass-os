@@ -1,5 +1,8 @@
 # Wijzigingen
 
+## 1.3.3
+- Shares zijn zichtbaar in het netwerk: Finder (Mac) en Verkenner (Windows) tonen de server zonder adres in te typen. Samba wordt daarvoor samen met avahi-daemon en wsdd2 geïnstalleerd. Bij een bestaande installatie staat op de pagina Shares een knop om dit aan te vullen.
+
 ## 1.3.2
 - Shares: kortere, technische melding als er geen schrijftoegang is; "Eigenaar wijzigen naar schrijver (recursief)" staat dan standaard aan.
 

@@ -75,7 +75,7 @@ def change_user(request):
 @route("GET", "/api/shares")
 def list_shares(request):
     samba = shares.installed()
-    return {"installed": samba, "shares": shares.listing(), "users": [u["name"] for u in users.listing()],
+    return {"installed": samba, "visible": shares.visible(), "shares": shares.listing(), "users": [u["name"] for u in users.listing()],
             "samba": shares.samba_users() if samba else [], "host": socket.gethostname(),
             "job": jobs.get("apt").view() if jobs.get("apt") else None}
 

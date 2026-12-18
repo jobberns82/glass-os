@@ -22,6 +22,11 @@ def installed():
     return paths.DEV or bool(shutil.which("smbd"))
 
 
+def visible():
+    """Samba kondigt de shares zelf aan via avahi (Mac); wsdd2 doet dat voor Windows."""
+    return paths.DEV or all(shutil.which(name) for name in ("avahi-daemon", "wsdd2"))
+
+
 def check_path(path):
     path = os.path.normpath(str(path))
     base = paths.p(path)

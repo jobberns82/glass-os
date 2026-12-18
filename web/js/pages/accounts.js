@@ -35,7 +35,9 @@ export async function shares(page) {
     data = await api("/api/shares");
     add.disabled = !data.installed;
     notes.replaceChildren(...[
-      !data.installed && h("div", { class: "note" }, "Voor shares is Samba nodig. ", h("button", { type: "button", class: "link", onclick: () => attempt(() => api("/api/install", { what: "samba" }), "Installeren gestart") }, "Installeren")),
+      (!data.installed || !data.visible) && h("div", { class: "note" },
+        data.installed ? "Shares zijn niet zichtbaar in het netwerk. " : "Voor shares is Samba nodig. ",
+        h("button", { type: "button", class: "link", onclick: () => attempt(() => api("/api/install", { what: "samba" }), "Installeren gestart") }, "Installeren")),
       data.job?.status !== "klaar" && jobNote(data.job)].filter(Boolean));
     list.replaceChildren(...(data.shares.length ? data.shares.map((s) => h("div", { class: "row" },
       h("b", { style: "width:180px" }, s.name), h("span", { class: "grow cut" }, s.path, h("div", { class: "small soft" }, `\\\\${data.host}\\${s.name}`)),
@@ -46,7 +48,7 @@ export async function shares(page) {
       : [h("div", { class: "row soft" }, "Nog geen shares")]));
   }
   await draw();
-  every(page, 3000, async () => { if (!data.installed || data.job?.status === "bezig") await draw(); });
+  every(page, 3000, async () => { if (!data.installed || !data.visible || data.job?.status === "bezig") await draw(); });
 }
 
 function editShare(data, share, done) {
