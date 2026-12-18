@@ -137,8 +137,7 @@ class Handler(BaseHTTPRequestHandler):
         if root not in target.parents or not target.is_file():
             return self.send(404, b"Niet gevonden", "text/plain")
         kind = mimetypes.guess_type(target.name)[0] or "application/octet-stream"
-        if target.suffix == ".js":
-            kind = "text/javascript"
+        kind = {".js": "text/javascript", ".webmanifest": "application/manifest+json"}.get(target.suffix, kind)
         self.send(200, target.read_bytes(), kind)
 
     def websocket(self, query):

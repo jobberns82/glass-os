@@ -1,5 +1,8 @@
 # Wijzigingen
 
+## 1.4.1
+- Icoon voor het beginscherm (iPhone en Android) en een manifest: vanaf het beginscherm opent glassOS als eigen venster.
+
 ## 1.4.0
 - Bestanden: verwijderen, met bevestiging. Schijven, de mappen direct onder /mnt, /media, /srv en /home en de appdata-map blijven altijd staan; een map waarin een andere schijf is aangekoppeld wordt geweigerd.
 - Controleronde: ongeldige verzoeklengte wordt geweigerd; een nieuwe gebruiker wordt pas aangemaakt als het wachtwoord klopt; een sharenaam van alleen spaties wordt geweigerd; app-gegevens worden niet meer door twee taken tegelijk overschreven; automatisch bijwerken en het starten van apps na het terugkomen van de appdata-schijf slaan niets meer over als er net een andere taak loopt.

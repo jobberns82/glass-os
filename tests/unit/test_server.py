@@ -48,6 +48,14 @@ def test_origin(web):
         assert web("POST", "/api/logout", {}, origin=origin, cookie=cookie)[0] == 403
 
 
+def test_beginschermicoon_en_manifest(web):
+    status, headers, body = web("GET", "/manifest.webmanifest")
+    assert status == 200 and headers["Content-Type"] == "application/manifest+json"
+    for icon in [i["src"] for i in json.loads(body)["icons"]] + ["apple-touch-icon.png"]:
+        status, headers, body = web("GET", "/" + icon)
+        assert status == 200 and body.startswith(b"\x89PNG")
+
+
 def test_geen_uitbraak_uit_webmap(web):
     assert web("GET", "/../VERSIE")[0] == 404
     assert web("GET", "/%2e%2e/glassos/__main__.py")[0] == 404
