@@ -39,7 +39,10 @@ def checked(name, password, address):
     throttle(address)
     if not verify(name, password):
         with _lock:
-            _failures[address] = (_failures.get(address, (0, 0))[0] + 1, time.time())
+            now = time.time()
+            for old in [a for a, (_, stamp) in _failures.items() if now - stamp > 3600]:
+                del _failures[old]
+            _failures[address] = (_failures.get(address, (0, 0))[0] + 1, now)
         log.error("login", f"Mislukte inlogpoging voor {name[:32]!r} vanaf {address}")
         raise Fout("Gebruikersnaam of wachtwoord klopt niet", 401)
     _failures.pop(address, None)

@@ -85,11 +85,17 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         url = urlsplit(self.path)
-        length = int(self.headers.get("Content-Length") or 0)
         if not self.same_origin():
             self.close_connection = True
             return self.json(403, {"error": "Verzoek van een andere herkomst geweigerd"})
         limit = max((r[4] for r in ROUTES if r[0] == "POST" and r[1].match(url.path)), default=MAX_BODY)
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            length = -1
+        if length < 0:
+            self.close_connection = True
+            return self.json(400, {"error": "Ongeldig verzoek"})
         if length > limit:
             self.close_connection = True
             return self.json(413, {"error": "Dit bestand is te groot"})

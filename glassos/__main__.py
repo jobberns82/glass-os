@@ -19,7 +19,7 @@ def watch():
                 meta = apps.meta(name)
                 if not appdata.available(meta):
                     waiting.add(name)
-                elif name in waiting:
+                elif name in waiting and not jobs.busy(f"app:{name}"):
                     waiting.discard(name)
                     if meta.get("actief", True):
                         actions.action(name, "start")

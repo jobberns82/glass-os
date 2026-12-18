@@ -1,5 +1,9 @@
 # Wijzigingen
 
+## 1.4.0
+- Bestanden: verwijderen, met bevestiging. Schijven, de mappen direct onder /mnt, /media, /srv en /home en de appdata-map blijven altijd staan; een map waarin een andere schijf is aangekoppeld wordt geweigerd.
+- Controleronde: ongeldige verzoeklengte wordt geweigerd; een nieuwe gebruiker wordt pas aangemaakt als het wachtwoord klopt; een sharenaam van alleen spaties wordt geweigerd; app-gegevens worden niet meer door twee taken tegelijk overschreven; automatisch bijwerken en het starten van apps na het terugkomen van de appdata-schijf slaan niets meer over als er net een andere taak loopt.
+
 ## 1.3.3
 - Shares zijn zichtbaar in het netwerk: Finder (Mac) en Verkenner (Windows) tonen de server zonder adres in te typen. Samba wordt daarvoor samen met avahi-daemon en wsdd2 geïnstalleerd. Bij een bestaande installatie staat op de pagina Shares een knop om dit aan te vullen.
 

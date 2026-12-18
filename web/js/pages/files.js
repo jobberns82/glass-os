@@ -1,5 +1,5 @@
-// Map aanmaken, kopiëren, knippen en plakken.
-import { h, api, attempt, button, iconButton, formDialog, jobNote, every, bytes, icon } from "../core.js";
+// Map aanmaken, kopiëren, knippen, plakken en verwijderen.
+import { h, api, attempt, button, iconButton, formDialog, confirmDialog, jobNote, every, bytes, icon } from "../core.js";
 
 let clipboard = null;
 
@@ -11,11 +11,22 @@ export default async function files(page, [start]) {
   const list = h("div", { class: "rows" });
   const full = (name) => `${path === "/" ? "" : path}/${name}`;
   const mark = (move) => { if (selected.size) { clipboard = { sources: [...selected].map(full), move }; bar(); } };
+  const remove = () => {
+    if (!selected.size) return;
+    const sources = [...selected].map(full);
+    const what = sources.length === 1 ? selected.values().next().value : `${sources.length} items`;
+    confirmDialog("Verwijderen", `${what} definitief verwijderen? Dit kan niet ongedaan worden gemaakt.`, "Verwijderen", async () => {
+      await api("/api/files/delete", { sources });
+      if (clipboard) clipboard.sources = clipboard.sources.filter((s) => !sources.includes(s));
+      setTimeout(() => attempt(poll), 500);
+    });
+  };
   const tools = h("div", { style: "display:flex;gap:4px" });
   function bar() {
     tools.replaceChildren(...(path === "/" ? [] : [
       iconButton("plus", "Nieuwe map", () => formDialog("Nieuwe map", [{ name: "name", label: "Naam" }], "Aanmaken", async (v) => { await api("/api/files/folder", { path, name: v.name }); await draw(); })),
       iconButton("copy", "Kopiëren", () => mark(false)), iconButton("cut", "Knippen", () => mark(true)),
+      iconButton("trash", "Verwijderen", remove),
       clipboard ? button(`Plakken (${clipboard.sources.length})`, () => attempt(async () => {
         await api("/api/files/paste", { path, ...clipboard });
         if (clipboard.move) clipboard = null;

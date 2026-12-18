@@ -5,7 +5,7 @@ import tempfile
 import threading
 from . import paths
 
-_lock = threading.RLock()
+lock = threading.RLock()
 
 
 def write_atomic(path, text, mode=0o644):
@@ -35,7 +35,7 @@ def config():
 
 
 def set_config(**changes):
-    with _lock:
+    with lock:
         value = config()
         value.update(changes)
         write_json(paths.etc() / "config.json", value)

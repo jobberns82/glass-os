@@ -17,10 +17,15 @@ def get(name):
     raise Fout("Deze gebruiker bestaat niet", 404)
 
 
-def set_password(name, password):
-    get(name)
+def _password(password):
     if len(password) < 6 or "\n" in password or "\r" in password:
         raise Fout("Kies een wachtwoord van minstens 6 tekens")
+    return password
+
+
+def set_password(name, password):
+    get(name)
+    _password(password)
     run.must(["chpasswd"], "Wachtwoord instellen mislukt", input=f"{name}:{password}\n")
 
 
@@ -32,8 +37,7 @@ def _full(value):
 
 def create(name, password, full=""):
     validate.check("gebruiker", name)
-    if len(password) < 6:
-        raise Fout("Kies een wachtwoord van minstens 6 tekens")
+    _password(password)
     run.must(["useradd", "-m", "-s", "/bin/bash", "-c", _full(full), name], "Gebruiker aanmaken mislukt")
     set_password(name, password)
     log.add("gebruiker", f"{name} aangemaakt")

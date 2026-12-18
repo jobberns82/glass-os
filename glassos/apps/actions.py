@@ -1,7 +1,7 @@
 """Docker-handelingen voor apps, altijd als achtergrondtaak."""
 import json
 from . import appdata, rights, store
-from ..compose import model, validate as compose_check, yamltext as y
+from ..compose import model, validate as compose_check, variables, yamltext as y
 from ..core import jobs, log, paths, run
 from ..core.errors import Fout
 
@@ -170,7 +170,6 @@ def web_port(text, name):
         ports = y.get(service[1], "ports")
         for item in ports.value if isinstance(ports, y.Seq) else []:
             row = model.port_row(item)
-            from ..compose import variables
             host = variables.interpolate(row["host"], env(name))
             if host.isdigit() and row["protocol"] != "udp":
                 return int(host)

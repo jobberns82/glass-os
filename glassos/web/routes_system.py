@@ -121,6 +121,11 @@ def paste(request):
     files.paste([str(s) for s in request.get("sources") or []], request.text("path"), request.get("move") is True)
 
 
+@route("POST", "/api/files/delete")
+def delete_files(request):
+    files.delete([str(s) for s in request.get("sources") or []])
+
+
 @route("GET", "/api/updates")
 def updates(request):
     try:

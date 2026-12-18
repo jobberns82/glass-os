@@ -44,10 +44,11 @@ def meta(name):
 
 
 def set_meta(name, **changes):
-    value = meta(name)
-    value.update(changes)
-    store.write_json(folder(name) / "app.json", value)
-    return value
+    with store.lock:
+        value = meta(name)
+        value.update(changes)
+        store.write_json(folder(name) / "app.json", value)
+        return value
 
 
 def save(name, text):

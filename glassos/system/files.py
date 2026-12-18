@@ -1,4 +1,4 @@
-"""Heel eenvoudige bestandenpagina: map maken, kopiëren, knippen, plakken."""
+"""Heel eenvoudige bestandenpagina: map maken, kopiëren, knippen, plakken, verwijderen."""
 import os
 import shutil
 from pathlib import Path
@@ -82,15 +82,23 @@ def free_name(folder, name):
     return target
 
 
+def source_item(source, action, fixed):
+    """Bestaand item binnen de toegestane mappen. fixed: schijven, de mappen direct onder
+    /mnt, /media, /srv en /home, en de appdata-map blijven altijd staan."""
+    parent = resolve(os.path.dirname(source))
+    item = parent / os.path.basename(source)
+    bases = [os.path.realpath(paths.p(b)) for b in BASES]
+    protected = str(parent) in bases or str(item) in bases + [os.path.realpath(appdata.root())] or os.path.ismount(item)
+    if not os.path.basename(source) or not os.path.lexists(item) or (fixed and protected):
+        raise Fout(f"{item.name or source} kan niet worden {action}")
+    return item
+
+
 def paste(sources, destination, move):
     folder = writable_parent(destination)
     items = []
     for source in sources:
-        parent = resolve(os.path.dirname(source))
-        item = parent / os.path.basename(source)
-        protected = [os.path.realpath(paths.p(b)) for b in BASES] + [os.path.realpath(appdata.root())]
-        if not os.path.lexists(item) or (move and (str(item) in protected or os.path.ismount(item))):
-            raise Fout(f"{item.name} kan niet worden {'verplaatst' if move else 'gekopieerd'}")
+        item = source_item(source, "verplaatst" if move else "gekopieerd", fixed=move)
         if str(folder) == str(item) or str(folder).startswith(str(item) + os.sep):
             raise Fout("Een map kan niet in zichzelf worden geplakt")
         items.append(item)
@@ -122,3 +130,33 @@ def paste(sources, destination, move):
         log.add("bestanden", f"{len(items)} item(s) {'verplaatst' if move else 'gekopieerd'} naar {destination}")
 
     return jobs.start("bestanden", "Verplaatsen" if move else "Kopiëren", work)
+
+
+def mounts_inside(folder):
+    """Een andere schijf die in deze map is aangekoppeld, wordt nooit mee verwijderd."""
+    device = os.lstat(folder).st_dev
+    for base, folders, _ in os.walk(folder):
+        for name in folders:
+            if os.lstat(os.path.join(base, name)).st_dev != device:
+                return True
+    return False
+
+
+def delete(sources):
+    items = [source_item(source, "verwijderd", fixed=True) for source in sources]
+    if not items:
+        raise Fout("Niets geselecteerd")
+
+    def work(job):
+        for item in items:
+            job.line(f"{item.name} verwijderen")
+            folder = item.is_dir() and not item.is_symlink()
+            if folder and mounts_inside(item):
+                raise Fout(f"{item.name}: hierin is een schijf aangekoppeld")
+            try:
+                shutil.rmtree(item) if folder else os.unlink(item)
+            except OSError as error:
+                raise Fout(f"{item.name}: {error.strerror or 'verwijderen mislukt'}")
+        log.add("bestanden", f"{len(items)} item(s) verwijderd")
+
+    return jobs.start("bestanden", "Verwijderen", work)

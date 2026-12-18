@@ -84,7 +84,7 @@ def confirm_code(disk):
     return (disk["serial"] or disk["name"])[-4:]
 
 
-def _confirm(disk, code, data_confirmed):
+def confirm(disk, code, data_confirmed):
     if disk["refuse"]:
         raise Fout(disk["refuse"])
     if str(code).strip().lower() != disk["code"].lower():
@@ -117,7 +117,7 @@ def format_disk(job, device, code, data_confirmed, partitions=None):
     """Nieuwe partitietabel met ext4 en aankoppelen via UUID."""
     partitions = plan(partitions)
     disk = inspect(device)
-    _confirm(disk, code, data_confirmed)
+    confirm(disk, code, data_confirmed)
     total = sum(p["gb"] for p in partitions) * 1000**3
     if total >= disk["size"]:
         raise Fout("De partities zijn samen groter dan de schijf")

@@ -53,6 +53,27 @@ def test_geen_uitbraak_uit_webmap(web):
     assert web("GET", "/%2e%2e/glassos/__main__.py")[0] == 404
 
 
+def test_ongeldige_lengte(root):
+    import socket
+    httpd = server.create(0, "127.0.0.1")
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    for length in ("-1", "abc"):
+        with socket.create_connection(("127.0.0.1", httpd.server_port), timeout=5) as sock:
+            sock.sendall(f"POST /api/login HTTP/1.1\r\nHost: h\r\nOrigin: http://h\r\n"
+                         f"Content-Length: {length}\r\n\r\n".encode())
+            assert sock.recv(100).startswith(b"HTTP/1.1 400")
+    httpd.shutdown()
+
+
+def test_geen_half_account_of_lege_sharenaam(root):
+    from glassos.system import users
+    with pytest.raises(Fout):
+        users.create("nieuw", "wacht\nwoord")
+    assert not any(c[0] == "useradd" for c in root.fake.calls)
+    with pytest.raises(Fout):
+        shares.save("   ", "/mnt", [], ["job"])
+
+
 def test_rem_op_raden(web):
     for _ in range(5):
         web("POST", "/api/login", {"user": "job", "password": "fout"})
@@ -128,6 +149,26 @@ def test_bestanden(root, monkeypatch):
     (base / "uit").symlink_to("/etc")
     with pytest.raises(Fout):
         files.listing("/mnt/Media/uit")
+
+
+def test_bestanden_verwijderen(root, monkeypatch):
+    base = root.path / "mnt/Media"
+    (base / "map/sub").mkdir(parents=True)
+    (base / "map/sub/x").write_text("1")
+    (base / "los.txt").write_text("1")
+    (base / "link").symlink_to(root.path / "mnt/Media/map")
+    finish(files.delete(["/mnt/Media/link", "/mnt/Media/los.txt"]))
+    assert (base / "map/sub/x").exists() and not os.path.lexists(base / "link") and not (base / "los.txt").exists()
+    for wrong in (["/mnt/Media"], ["/mnt"], ["/etc/passwd"], ["/mnt/Media/weg"], []):
+        with pytest.raises(Fout):
+            files.delete(wrong)
+    inside = files.mounts_inside
+    monkeypatch.setattr(files, "mounts_inside", lambda folder: True)
+    finish(files.delete(["/mnt/Media/map"]))
+    assert (base / "map/sub/x").exists()
+    monkeypatch.setattr(files, "mounts_inside", inside)
+    finish(files.delete(["/mnt/Media/map"]))
+    assert not (base / "map").exists()
 
 
 def test_sessies_vervallen_na_nieuw_wachtwoord(root):

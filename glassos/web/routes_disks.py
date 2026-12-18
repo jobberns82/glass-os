@@ -46,7 +46,7 @@ def detail(request):
 def format_disk(request):
     device = request.text("device")
     disk = ops.inspect(device)
-    ops._confirm(disk, request.text("code"), request.get("data") is True)
+    ops.confirm(disk, request.text("code"), request.get("data") is True)
     partitions = ops.plan(request.get("partitions"))
     jobs.start("schijf", f"{disk['model']} formatteren",
                lambda job: ops.format_disk(job, device, request.text("code"), request.get("data") is True, partitions))

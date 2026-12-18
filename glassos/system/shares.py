@@ -83,8 +83,7 @@ def apply(shares):
 
 
 def save(name, path, read, write, take_ownership=False, new=True):
-    validate.check("share", name)
-    name = name.strip()
+    name = validate.check("share", str(name).strip())
     if name.lower() in ("global", "homes", "printers", "print$"):
         raise Fout("Deze sharenaam is gereserveerd")
     if not installed():

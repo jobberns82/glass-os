@@ -1,6 +1,7 @@
 """Nieuwe images alvast ophalen en vergelijken met wat er draait."""
 from . import actions, appdata, store
 from ..core import jobs, log, run
+from ..core.errors import Fout
 
 
 def outdated(name):
@@ -31,4 +32,7 @@ def check(job=None):
         if job:
             job.line(f"{name}: {'update beschikbaar' if found else 'actueel'}")
         if found and store.meta(name).get("auto") and store.meta(name).get("actief", True) and appdata.available(store.meta(name)):
-            actions.action(name, "update")
+            try:
+                actions.action(name, "update")
+            except Fout as error:  # bijvoorbeeld net een andere taak bezig; de volgende ronde opnieuw
+                log.error("app", f"{name}: automatisch bijwerken niet gestart ({error})")
