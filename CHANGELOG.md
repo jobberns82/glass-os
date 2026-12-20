@@ -1,5 +1,8 @@
 # Wijzigingen
 
+## 1.4.3
+- Apps: het potloodje op de tegel is vervallen; Bewerken staat nu bovenaan in het menu met de drie puntjes.
+
 ## 1.4.2
 - Apps: een beschikbare update staat als klein rondje met update-icoon in de rechterbovenhoek van de tegel, in plaats van een stip op het logo.
 

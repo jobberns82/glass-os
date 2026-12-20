@@ -61,8 +61,8 @@ function containers(app) {
 }
 
 function more(anchor, app) {
-  const [restart, power, , info, logs, terminal] = actions(app);
-  menu(anchor, [restart, power, info, logs, terminal,
+  const [restart, power, edit, info, logs, terminal] = actions(app);
+  menu(anchor, [["edit", "Bewerken", edit[2]], restart, power, info, logs, terminal,
     app.containers.length > 1 && ["apps", "Containers", () => containers(app)],
     app.update && ["update", "Bijwerken", () => act(app.name, "update")],
     ["shield", "Rechten herstellen", () => act(app.name, "rechten")],
@@ -80,8 +80,7 @@ function tile(app) {
     app.update ? h("button", { type: "button", class: "badge", title: "Bijwerken", "aria-label": `${app.title} bijwerken`, onclick: () => act(app.name, "update") }, icon("update")) : null,
     h("div", { class: "text" }, h("div", { class: "name cut" }, app.title),
       h("div", { class: "small soft cut" }, h("span", { class: `dot status ${app.state}`, title: state }), link ? new URL(link).host : state)),
-    h("div", { class: "tools" }, iconButton("edit", "Bewerken", () => { location.hash = `#/app/${app.name}`; }),
-      iconButton("dots", "Meer", (e) => more(e.currentTarget, app))));
+    h("div", { class: "tools" }, iconButton("dots", "Meer", (e) => more(e.currentTarget, app))));
 }
 
 // Volgorde slepen: met de muis na een kleine beweging, met een vinger na even vasthouden.
