@@ -4,7 +4,18 @@ from ..core import jobs, log, run
 from ..core.errors import Fout
 
 
+LABEL = '{{.Id}} {{index .Config.Labels "org.opencontainers.image.version"}}'
+
+
+def _image(ref):
+    """Id en versielabel van een image; de versie is leeg als de maker geen label zet."""
+    result = run.run(["docker", "image", "inspect", "-f", LABEL, ref], timeout=30)
+    parts = result.out.split() if result.ok else []
+    return (parts[0], parts[1] if len(parts) > 1 and parts[1] != "<no" else "") if parts else ("", "")
+
+
 def outdated(name):
+    """Geeft (versie nu, versie nieuw) als er een update is, anders None."""
     for container in actions.containers().get(name, []):
         # Na het ophalen toont 'docker ps' bij een oude container het image-ID in plaats van de naam,
         # dus de naam komt uit de container zelf.
@@ -12,10 +23,10 @@ def outdated(name):
         if not current.ok or len(current.out.split()) != 2:
             continue
         image, running = current.out.split()
-        latest = run.run(["docker", "image", "inspect", "-f", "{{.Id}}", image], timeout=30)
-        if latest.ok and running != latest.out.strip():
-            return True
-    return False
+        latest, new_version = _image(image)
+        if latest and running != latest:
+            return _image(running)[1], new_version
+    return None
 
 
 def check(job=None):
@@ -28,7 +39,7 @@ def check(job=None):
             log.error("app", f"{name}: controleren op updates mislukt")
             continue
         found = outdated(name)
-        store.set_meta(name, update=found)
+        store.set_meta(name, update=bool(found), versie=list(found) if found else [])
         if job:
             job.line(f"{name}: {'update beschikbaar' if found else 'actueel'}")
         if found and store.meta(name).get("auto") and store.meta(name).get("actief", True) and appdata.available(store.meta(name)):

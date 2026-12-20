@@ -154,7 +154,7 @@ def test_instellingen_uitgelijnd(page):
 def test_apptegel(page):
     sign_in(page)
     page.goto(page.url.split("#")[0] + "#/apps")
-    page.wait_for_selector(".head .btn.primary")
+    page.wait_for_selector(".head a.btn.primary")
     page.wait_for_load_state("networkidle", timeout=2000)
     # Een proeftegel met dezelfde opbouw, met een update.
     page.evaluate("""() => document.querySelector('.tiles').innerHTML =

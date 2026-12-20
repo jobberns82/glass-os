@@ -1,4 +1,5 @@
 import { h, api, attempt, button, dialog, every, jobNote, toast } from "../core.js";
+import { act, logo } from "./apps.js";
 
 // Na bijwerken of terugdraaien wachten tot de nieuwe versie antwoordt.
 function waitFor(version) {
@@ -51,10 +52,15 @@ export default async function updates(page) {
       h("div", { class: "row" }, h("span", { class: "grow" }, data.system.length ? `${data.system.length} updates beschikbaar` : "Geen updates bekend"),
         data.system.length ? button("Systeem bijwerken", () => attempt(async () => { await api("/api/updates/system", {}); await draw(); }), "primary", { disabled: busy }) : null),
       data.system.map((p) => h("div", { class: "row small" }, h("span", { class: "grow" }, p.name), h("span", { class: "soft" }, `${p.old} → ${p.new}`)))));
-    apps.replaceChildren(h("h2", {}, "Apps"), h("div", { class: "rows" },
-      data.apps.length ? data.apps.map((a) => h("a", { class: "row", href: "#/apps" }, h("span", { class: "grow" }, a.title), h("span", { class: "link" }, "Naar de app")))
-        : h("a", { class: "row", href: "#/apps" }, h("span", { class: "grow soft" }, "Alle apps zijn actueel"))));
+    apps.replaceChildren(h("div", { class: "head" }, h("h2", { class: "grow" }, "Apps"),
+      data.apps.length > 1 ? button("Alles bijwerken", () => attempt(async () => { await api("/api/app-updates/all", {}); await draw(); }), "primary") : null),
+      h("div", { class: "rows" }, data.apps.length ? data.apps.map((a) => {
+        const [now, next] = a.versie || [];
+        return h("div", { class: "row" }, logo(a, 32), h("span", { class: "grow cut" }, a.title),
+          h("span", { class: "small soft" }, next ? (now ? `${now} → ${next}` : next) : "Nieuwe versie"),
+          button("Bijwerken", async (e) => { e.currentTarget.disabled = true; await act(a.name, "update"); await draw(); }, "primary"));
+      }) : h("div", { class: "row" }, h("span", { class: "grow soft" }, "Alle apps zijn actueel"))));
   }
   await draw();
-  every(page, 3000, async () => { if (busy) await draw(); });
+  every(page, 3000, draw);
 }

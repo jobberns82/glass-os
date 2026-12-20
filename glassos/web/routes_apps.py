@@ -138,6 +138,14 @@ def check_updates(request):
     jobs.start("app-updates", "Apps controleren op updates", updates.check)
 
 
+@route("POST", "/api/app-updates/all")
+def update_all(request):
+    """Alle apps met een update bijwerken; een app die net bezig is, wordt overgeslagen."""
+    for app in actions.overview():
+        if app["update"] and not jobs.busy(f"app:{app['name']}"):
+            actions.action(app["name"], "update")
+
+
 @route("POST", r"/api/jobs/clear")
 def clear(request):
     jobs.clear(request.text("key"))

@@ -80,7 +80,7 @@ def up(job, name, pull=False):
         compose(job, name, "pull", "--ignore-buildable", "--policy", "missing")
     _prepare(job, name)
     compose(job, name, "up", "-d", "--remove-orphans")
-    store.set_meta(name, actief=True, update=False)
+    store.set_meta(name, actief=True, update=False, versie=[])
 
 
 def action(name, what, service=None):
@@ -192,7 +192,7 @@ def overview():
             port = None
         apps.append({"name": name, "title": meta.get("title") or name, "url": meta.get("url", ""),
                      "port": port, "logo": meta.get("logo", 0), "state": state, "containers": own,
-                     "update": bool(meta.get("update")), "auto": bool(meta.get("auto")),
+                     "update": bool(meta.get("update")), "versie": meta.get("versie") or [], "auto": bool(meta.get("auto")),
                      "wanted": meta.get("actief", True), "notes": meta.get("rechten", []),
                      "outside": meta.get("buiten", [])})
     return apps

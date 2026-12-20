@@ -127,7 +127,9 @@ function sortable(grid, done) {
 export default async function apps(page) {
   const notes = h("div");
   const grid = h("div", { class: "tiles" });
-  page.append(h("div", { class: "head" }, h("h1", { class: "grow" }, "Apps"),
+  const all = button("Alles bijwerken", () => attempt(async () => { await api("/api/app-updates/all", {}); shown = ""; await draw(); }), "primary");
+  all.hidden = true;
+  page.append(h("div", { class: "head" }, h("h1", { class: "grow" }, "Apps"), all,
     iconButton("update", "Controleren op updates", () => attempt(() => api("/api/app-updates/check", {}), "Controleren gestart")),
     h("a", { class: "btn primary", href: "#/app" }, "Nieuwe app")), notes, grid);
   let shown = "";
@@ -147,6 +149,7 @@ export default async function apps(page) {
             () => api(`/api/apps/${app.name}/give`, { path: outside.pad })) }, "Eigenaar aanpassen")));
       }
     }
+    all.hidden = data.apps.filter((a) => a.update).length < 2;
     grid.replaceChildren(...data.apps.map(tile));
   };
   await draw();

@@ -1,5 +1,10 @@
 # Wijzigingen
 
+## 1.5.0
+- Updates: elke app met logo, versie (oud en nieuw, als de maker die meegeeft) en een eigen knop Bijwerken.
+- Knop Alles bijwerken op de pagina Apps en op de pagina Updates (bij twee of meer updates).
+- Apps: het vierkant achter het logo op de tegel is weg.
+
 ## 1.4.3
 - Apps: het potloodje op de tegel is vervallen; Bewerken staat nu bovenaan in het menu met de drie puntjes.
 

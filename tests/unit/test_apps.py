@@ -70,14 +70,15 @@ def test_update_gevonden(root, monkeypatch):
             return run.Result(0, "nginx:latest sha256:old\n")
         if args[1:3] == ["image", "inspect"]:
             asked.append(args[-1])
-            return run.Result(0, "sha256:new" if args[-1] == "nginx:latest" else "sha256:old")
+            return run.Result(0, "sha256:new 1.2.0" if args[-1] == "nginx:latest" else "sha256:old 1.1.0")
         if args[1] == "ps":  # na het ophalen toont docker ps het oude image-ID
             return run.Result(0, original(args).out.replace('"Image":"nginx:latest"', '"Image":"sha256:old"'))
         return original(args)
 
     monkeypatch.setattr(root.fake, "docker", docker)
     updates.check()
-    assert store.meta("web")["update"] and asked == ["nginx:latest"]
+    assert store.meta("web")["update"] and asked == ["nginx:latest", "sha256:old"]
+    assert store.meta("web")["versie"] == ["1.1.0", "1.2.0"]
 
 
 def test_geen_update(root, monkeypatch):
@@ -88,7 +89,7 @@ def test_geen_update(root, monkeypatch):
         if args[1] == "inspect":
             return run.Result(0, "nginx:latest sha256:same\n")
         if args[1:3] == ["image", "inspect"]:
-            return run.Result(0, "sha256:same")
+            return run.Result(0, "sha256:same <no value>")
         return original(args)
 
     monkeypatch.setattr(root.fake, "docker", docker)
