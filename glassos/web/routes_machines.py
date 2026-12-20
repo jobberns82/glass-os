@@ -7,8 +7,14 @@ from ..machines import vm
 
 @route("GET", "/api/machines")
 def overview(request):
-    return {"machines": vm.overview(), "problem": vm.problem(), "systems": vm.SYSTEMS, "places": vm.places(),
-            "isos": vm.isos(), "jobs": {k: j for k, j in jobs.views().items() if k.startswith(("machine:", "iso"))}}
+    return {"machines": vm.overview(), "problem": vm.problem(),
+            "jobs": {k: j for k, j in jobs.views().items() if k.startswith(("machine:", "iso"))}}
+
+
+@route("GET", "/api/machines/options")
+def options(request):
+    """Keuzes voor een nieuwe machine; alleen opgevraagd als dat venster open is."""
+    return {"systems": vm.SYSTEMS, "places": vm.places(), "isos": vm.isos()}
 
 
 @route("POST", "/api/machines")
@@ -26,7 +32,7 @@ def download(request):
     vm.download(request.text("url"), request.text("place"))
 
 
-@route("PUT", "/api/machines/iso", limit=1 << 50)
+@route("PUT", "/api/machines/iso")
 def upload(request):
     try:
         length = int(request.handler.headers.get("Content-Length") or 0)

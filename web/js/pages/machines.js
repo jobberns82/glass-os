@@ -24,35 +24,56 @@ const isoOptions = (list) => [h("option", { value: "" }, list.length ? "Kies een
   ...list.map((i) => h("option", { value: i.path }, `${i.name} · ${bytes(i.size)} · ${i.place}`))];
 
 // ISO kiezen: uit de lijst, uploaden, uit een map of via een link.
-function isoPicker(data, place, refresh) {
-  const select = h("select", { name: "iso" }, isoOptions(data.isos));
+function isoPicker(isos, place) {
+  const select = h("select", { name: "iso" }, isoOptions(isos));
   const status = h("span", { class: "small soft" });
+  // Lijst opnieuw ophalen en zo mogelijk de net toegevoegde ISO kiezen.
+  const reload = async (name) => {
+    const keep = select.value;
+    const fresh = await api("/api/machines/options");
+    select.replaceChildren(...isoOptions(fresh.isos));
+    select.value = fresh.isos.find((i) => name && i.name === name)?.path || keep;
+  };
   const file = h("input", { type: "file", accept: ".iso", hidden: true, onchange: () => upload(file.files[0]) });
   const upload = (chosen) => {
     if (!chosen) return;
     const request = new XMLHttpRequest();
     request.open("PUT", `/api/machines/iso?place=${encodeURIComponent(place())}&name=${encodeURIComponent(chosen.name)}`);
     request.upload.onprogress = (e) => { status.textContent = `Uploaden ${Math.floor((e.loaded / e.total) * 100)} %`; };
-    request.onload = async () => {
+    request.onloadend = async () => {
+      status.textContent = "";
+      if (request.status === 200) return reload(chosen.name);
       let answer = {};
       try { answer = JSON.parse(request.responseText); } catch (e) { /* geen JSON */ }
-      if (request.status !== 200) { status.textContent = ""; return toast(answer.error || "Uploaden mislukt", "error"); }
-      status.textContent = "";
-      await refresh(`/${chosen.name}`);
+      toast(answer.error || "Uploaden mislukt", "error");
     };
-    request.onerror = () => { status.textContent = ""; toast("Uploaden mislukt", "error"); };
     request.send(chosen);
+  };
+  // Een download via een link loopt op de achtergrond; zolang het venster open is, volgt de lijst vanzelf.
+  const follow = async (name) => {
+    while (select.isConnected) {
+      const job = (await api("/api/machines")).jobs.iso;
+      if (job?.status !== "bezig") {
+        status.textContent = job?.status === "mislukt" ? job.fout : "";
+        return reload(name);
+      }
+      status.textContent = `Downloaden ${job.regels.at(-1) || ""}`;
+      await new Promise((r) => setTimeout(r, 2000));
+    }
   };
   const fromFolder = () => pickIso((path) => { select.append(h("option", { value: path }, path)); select.value = path; });
   const fromLink = () => {
     const url = h("input", { type: "url", placeholder: "https://…/systeem.iso", required: true });
     const box = dialog("ISO via link", h("form", { onsubmit: async (e) => {
       e.preventDefault();
-      if (await attempt(() => api("/api/machines/iso/download", { url: url.value, place: place() }))) { box.close(); status.textContent = "Downloaden…"; }
+      if (await attempt(() => api("/api/machines/iso/download", { url: url.value, place: place() }))) {
+        box.close();
+        follow(decodeURIComponent(new URL(url.value).pathname.split("/").pop()));
+      }
     } }, h("label", { class: "field" }, "Link", url), h("div", { class: "actions" }, h("button", { class: "btn primary", type: "submit" }, "Downloaden"))));
     url.focus();
   };
-  return { select, status, element: h("div", { class: "stack" }, select,
+  return { select, element: h("div", { class: "stack" }, select,
     h("div", { class: "line small" }, h("button", { type: "button", class: "link", onclick: () => file.click() }, "Uploaden"), " · ",
       h("button", { type: "button", class: "link", onclick: fromFolder }, "Uit een map"), " · ",
       h("button", { type: "button", class: "link", onclick: fromLink }, "Via link"), status, file)) };
@@ -76,39 +97,19 @@ function pickIso(choose) {
   attempt(() => load(path));
 }
 
-function create(data, done) {
+async function create(done) {
+  const data = await api("/api/machines/options");
   const field = (label, input) => h("label", { class: "field" }, label, input);
   const name = h("input", { name: "name", placeholder: "bijvoorbeeld windows", autocomplete: "off", required: true });
   const system = h("select", { name: "system" }, Object.entries(data.systems).map(([key, s]) => h("option", { value: key }, s.title)));
-  const preferred = data.places.find((p) => !p.system) || data.places[0];
   const place = h("select", { name: "place" }, data.places.map((p) => h("option", { value: p.mount }, `${p.label} · ${bytes(p.free)} vrij`)));
-  place.value = preferred.mount;
+  place.value = (data.places.find((p) => !p.system) || data.places[0]).mount;
   const number = (key) => h("input", { name: key, type: "number", min: 1, required: true });
   const memory = number("memory"), cpus = number("cpus"), disk = number("disk");
   const defaults = () => { const s = data.systems[system.value]; memory.value = s.memory; cpus.value = s.cpus; disk.value = s.disk; };
   system.onchange = defaults;
   defaults();
-  const iso = isoPicker(data, () => place.value, async (chosen) => {
-    const fresh = await api("/api/machines");
-    data.isos = fresh.isos;
-    iso.select.replaceChildren(...isoOptions(fresh.isos));
-    const match = fresh.isos.find((i) => i.path.endsWith(chosen));
-    if (match) iso.select.value = match.path;
-  });
-  // Een download via een link loopt op de achtergrond; de lijst volgt vanzelf.
-  const watch = setInterval(async () => {
-    if (!box.el.isConnected) return clearInterval(watch);
-    const fresh = await api("/api/machines");
-    const job = fresh.jobs.iso;
-    if (job?.status === "bezig") iso.status.textContent = `Downloaden ${job.regels.at(-1) || ""}`;
-    else if (iso.status.textContent.startsWith("Downloaden")) {
-      iso.status.textContent = job?.status === "mislukt" ? job.fout : "";
-      const keep = iso.select.value;
-      data.isos = fresh.isos;
-      iso.select.replaceChildren(...isoOptions(fresh.isos));
-      iso.select.value = keep || fresh.isos.at(-1)?.path || "";
-    }
-  }, 2000);
+  const iso = isoPicker(data.isos, () => place.value);
   const send = async (event) => {
     event.preventDefault();
     const values = { name: name.value.trim(), system: system.value, place: place.value, iso: iso.select.value,
@@ -154,7 +155,7 @@ export default async function machines(page, [name]) {
   const list = h("div", { class: "rows machines" });
   let data;
   page.append(h("div", { class: "head" }, h("h1", { class: "grow" }, "Machines"),
-    button("Nieuwe machine", () => data.problem ? toast(data.problem, "error") : create(data, draw), "primary")),
+    button("Nieuwe machine", () => data.problem ? toast(data.problem, "error") : attempt(() => create(draw)), "primary")),
     notes, h("div", { class: "panel glass" }, list));
   let shown = "";
   async function draw() {

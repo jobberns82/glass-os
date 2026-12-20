@@ -101,7 +101,12 @@ def _network():
         raise Fout("Het netwerk voor machines ontbreekt (libvirt-netwerk 'default')")
     fields = dict(line.split(":", 1) for line in state.out.splitlines() if ":" in line)
     if fields.get("Active", "").strip() != "yes":
-        run.must([*VIRSH, "net-start", "default"], "Netwerk voor machines starten mislukt")
+        started = virsh("net-start", "default")
+        if not started.ok and "Address already in use" in started.err:
+            raise Fout("Het netwerk voor machines kan niet starten: een andere dienst (zoals AdGuard of Pi-hole) "
+                       "luistert op poort 53 van alle adressen. Laat die dienst alleen op het adres van de server luisteren.")
+        if not started.ok:
+            raise Fout(f"Netwerk voor machines starten mislukt: {(started.err or started.out).strip()}")
     if fields.get("Autostart", "").strip() != "yes":
         virsh("net-autostart", "default")
     bridge = fields.get("Bridge", "").strip() or "virbr0"

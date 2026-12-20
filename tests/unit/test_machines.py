@@ -117,3 +117,19 @@ def test_scherm_geeft_door(root, monkeypatch):
     assert unmasked(stream) == (2, b"HALLO")
     client.close()
     httpd.shutdown()
+
+
+def test_poort_53_bezet_geeft_duidelijke_melding(root, monkeypatch):
+    from glassos.core import run
+    real = vm.virsh
+
+    def virsh(*args, **kwargs):
+        if args[0] == "net-info":
+            return run.Result(0, "Active: no\nAutostart: yes\nBridge: virbr0\n")
+        if args[0] == "net-start":
+            return run.Result(1, "", "dnsmasq: failed to create listening socket for 192.168.122.1: Address already in use")
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(vm, "virsh", virsh)
+    with pytest.raises(Fout, match="poort 53"):
+        vm._network()

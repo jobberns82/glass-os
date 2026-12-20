@@ -1,5 +1,10 @@
 # Wijzigingen
 
+## 1.6.1
+- Machines: duidelijke melding als een andere dienst (zoals AdGuard of Pi-hole) poort 53 bezet houdt.
+- Machines: de keuzes voor een nieuwe machine worden alleen opgehaald als dat venster open is; de pagina ververst lichter.
+- Machines: ISO-lijst na uploaden of downloaden ververst op één plek.
+
 ## 1.6.0
 - Nieuw: pagina Machines voor virtuele machines (KVM/QEMU via libvirt). Windows 11, Windows 10 en Linux, met een voorstel voor geheugen, kernen en schijf dat aan te passen is.
 - Opslag per machine op een schijf naar keuze; ISO uploaden, kiezen uit een map of downloaden via een link.
