@@ -198,3 +198,19 @@ def test_backup_downloaden_en_herstarten(web, root):
     assert web("POST", "/api/power", {"what": "restart"}, cookie=cookie)[0] == 200
     assert ["systemctl", "--no-block", "reboot"] in root.fake.calls
     assert web("POST", "/api/power", {"what": "rm"}, cookie=cookie)[0] == 400
+
+
+def test_meerdere_mappen_tegelijk_delen(root, monkeypatch):
+    monkeypatch.setattr(shares, "chown_tree", lambda *a: None)
+    monkeypatch.setattr(shares.pwd, "getpwnam", lambda n: type("U", (), {"pw_uid": 1000, "pw_gid": 1000}))
+    for naam in ("Media", "Films"):
+        (root.path / "mnt" / naam).mkdir(parents=True)
+    shares.save_many(["/mnt/Media", "/mnt/Films"], [], ["job"])
+    assert {s["name"] for s in shares.listing()} == {"Media", "Films"}
+    # alles of niets: een bestaande naam breekt de hele reeks af
+    (root.path / "mnt" / "Nieuw").mkdir()
+    with pytest.raises(Fout):
+        shares.save_many(["/mnt/Nieuw", "/mnt/Media"], [], ["job"])
+    assert {s["name"] for s in shares.listing()} == {"Media", "Films"}
+    with pytest.raises(Fout):
+        shares.save_many(["/mnt/Nieuw"], [], [])

@@ -1,5 +1,13 @@
 # Wijzigingen
 
+## 1.7.0
+- Shares: meerdere mappen tegelijk delen. Bij Nieuwe share kies je Meerdere mappen tegelijk, vinkt de mappen aan en stelt één keer de rechten in; elke map wordt een eigen share met de mapnaam.
+- Apps: de compose van een app downloaden, via het menu van de tegel en op de app-pagina.
+- Apps: een yaml-bestand in het compose-veld slepen werkt als plakken.
+- Back-up is nu volledig, zonder appdata: ook gebruikers (met wachtwoordhash, zelfde gebruikersnummer als dat vrij is), servernaam, tijdzone en de appdata-plek. Het bestand bevat wachtwoordhashes en wachtwoorden uit compose-bestanden; bewaar het veilig. Het Samba-wachtwoord van een share moet je na terugzetten opnieuw instellen.
+- Back-up: automatisch elke nacht naar een gekozen schijf (Instellingen), de laatste 7 blijven bewaard. Er wordt nooit op de systeemschijf geschreven als die schijf er niet is.
+- Terugzetten: kies een back-up die op een aangekoppelde schijf staat, ook op het startscherm van een nieuwe installatie, of een bestand van je computer. Bestaande apps, shares en gebruikers blijven ongemoeid.
+
 ## 1.6.2
 - Machines (virtuele machines) zijn er weer uit. Verder is alles gelijk aan 1.5.0.
 

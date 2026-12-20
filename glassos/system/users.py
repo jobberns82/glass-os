@@ -1,6 +1,7 @@
 """Gewone Linux-gebruikers (uid 1000 en hoger)."""
 import pwd
-from ..core import log, run, validate
+import re
+from ..core import log, paths, run, validate
 from ..core.errors import Fout
 
 
@@ -59,3 +60,36 @@ def delete(name, current, remove_home=False):
     run.run(["smbpasswd", "-x", name])
     run.must(["userdel", *(["-r"] if remove_home else []), name], "Verwijderen mislukt")
     log.add("gebruiker", f"{name} verwijderd")
+
+
+HASH = re.compile(r"\$[0-9a-z]+\$[^:\s]+")
+
+
+def hashes():
+    """{naam: versleuteld wachtwoord} uit /etc/shadow. Nooit het wachtwoord zelf; alleen echte hashes."""
+    found = {}
+    try:
+        lines = paths.p("/etc/shadow").read_text().splitlines()
+    except OSError:
+        return found
+    for line in lines:
+        name, _, rest = line.partition(":")
+        value = rest.partition(":")[0]
+        if HASH.fullmatch(value):
+            found[name] = value
+    return found
+
+
+def restore(name, full, uid, hashed):
+    """Een gebruiker uit een back-up weer aanmaken met hetzelfde nummer (als dat vrij is) en wachtwoord.
+    Geeft een melding terug als het nummer anders is geworden, anders ''."""
+    validate.check("gebruiker", name)
+    taken = {u["uid"] for u in listing()}
+    same = isinstance(uid, int) and 1000 <= uid < 65534 and uid not in taken
+    run.must(["useradd", "-m", "-s", "/bin/bash", "-c", _full(str(full or "")), *(["-u", str(uid)] if same else []), name],
+             "Gebruiker aanmaken mislukt")
+    if isinstance(hashed, str) and HASH.fullmatch(hashed):
+        run.must(["chpasswd", "-e"], "Wachtwoord terugzetten mislukt", input=f"{name}:{hashed}\n")
+    log.add("gebruiker", f"{name} teruggezet uit back-up")
+    new = get(name)["uid"]
+    return "" if new == uid else f"nieuw nummer {new} (was {uid})"

@@ -1,8 +1,7 @@
 """Routes voor schijven en appdata."""
-import os
 from .server import route
 from ..apps import appdata, store
-from ..core import jobs, log, paths, store as config
+from ..core import jobs
 from ..core.errors import Fout
 from ..disks import info, ops, smart, usage
 
@@ -71,18 +70,7 @@ def unmount(request):
 @route("POST", "/api/appdata")
 def choose(request):
     """Verplaatst niets: nieuwe apps gebruiken de nieuwe plek."""
-    mount = request.text("mount")
-    valid = [m for d in info.disks() if not d["system"] for p in d["parts"] for m in p["mounts"]
-             if p["fstype"].startswith(("ext", "xfs", "btrfs"))]
-    if mount and mount not in valid:
-        raise Fout("Kies een aangekoppelde schijf met ext4, xfs of btrfs")
-    for name in store.names():  # bestaande apps houden hun pad
-        if not store.meta(name).get("appdata"):
-            store.set_meta(name, appdata=str(appdata.root()))
-    os.makedirs(paths.p(mount) / "appdata" if mount else paths.p(appdata.SYSTEM), exist_ok=True)
-    config.set_config(appdata_mount=mount)
-    ops.wait_for_docker(mount)
-    log.add("appdata", f"Appdata staat nu op {mount or 'de systeemschijf'}")
+    ops.choose_appdata(request.text("mount"))
 
 
 @route("GET", "/api/appdata")

@@ -117,6 +117,106 @@ def test_backup_heen_en_terug(root):
         backup.restore({"apps": []})
 
 
+def _accounts(monkeypatch, root, present):
+    from glassos.system import users
+    monkeypatch.setattr(users, "listing", lambda: [dict(u) for u in present])
+    (root.path / "etc").mkdir(exist_ok=True)
+    (root.path / "etc/shadow").write_text("job:$y$j9T$zout$hash:19000:0:99999:7:::\nlocked:!:19000::::::\n")
+
+
+def test_backup_bevat_gebruikers_en_instellingen(root, monkeypatch):
+    from glassos.apps import backup
+    _accounts(monkeypatch, root, [{"name": "job", "uid": 1000, "full": "Job", "home": "/home/job"},
+                                  {"name": "locked", "uid": 1001, "full": "", "home": "/home/locked"}])
+    data = backup.export()
+    assert data["formaat"] == 2
+    assert data["gebruikers"][0] == {"name": "job", "full": "Job", "uid": 1000, "hash": "$y$j9T$zout$hash"}
+    assert data["gebruikers"][1]["hash"] == ""  # alleen echte hashes, nooit iets anders
+    assert data["instellingen"]["timezone"]
+
+
+def test_gebruiker_terugzetten_met_zelfde_nummer(root, monkeypatch):
+    from glassos.apps import backup
+    from glassos.system import users
+    present = []
+    _accounts(monkeypatch, root, present)
+
+    def add(args, *a, **k):
+        if args[0] == "useradd":
+            name = args[-1]
+            uid = int(args[args.index("-u") + 1]) if "-u" in args else 1001
+            present.append({"name": name, "uid": uid, "full": "", "home": f"/home/{name}"})
+        return None
+
+    monkeypatch.setattr(users.run, "must", add)
+    data = {"soort": backup.KIND, "gebruikers": [
+        {"name": "job", "full": "Job", "uid": 1000, "hash": "$y$j9T$zout$hash"},
+        {"name": "ander", "full": "", "uid": 1000, "hash": "geen hash; rm -rf"},
+        {"name": "../kwaad", "uid": 1002}]}
+    result = backup.restore(data)
+    assert result["done"][0] == "Gebruiker job" and "nieuw nummer 1001 (was 1000)" in result["done"][1]
+    assert "Ongeldige gebruikersnaam" in result["skipped"][0]
+    assert backup.restore(data)["done"] == []  # bestaande gebruikers blijven met rust
+
+
+def test_automatische_backup_en_terugzetten_uit_schijf(root, monkeypatch):
+    from types import SimpleNamespace
+    from glassos.apps import backup
+    (root.path / "mnt/Backup").mkdir(parents=True)
+    with pytest.raises(Fout, match="onder /mnt"):
+        backup.set_mount("/etc")
+    with pytest.raises(Fout, match="niet aangekoppeld"):
+        backup.set_mount("/mnt/Weg")
+    assert not backup.due()
+    backup.set_mount("/mnt/Backup")
+    finish(jobs.get("backup"))
+    folder = root.path / "mnt/Backup/glassos-backup"
+    today = folder / backup.filename()
+    assert today.exists() and oct(today.stat().st_mode & 0o777) == "0o600" and oct(folder.stat().st_mode & 0o777) == "0o700"
+    for day in range(1, 10):
+        (folder / f"glassos-backup-oud-2020-01-{day:02d}.json").write_text("{}")
+    (folder / "iets-anders.json").write_text("{}")
+    backup.make()
+    names = sorted(p.name for p in folder.iterdir())
+    assert len([n for n in names if n.startswith("glassos-backup-")]) == backup.KEEP and "iets-anders.json" in names
+    assert today.name in names and "glassos-backup-oud-2020-01-01.json" not in names
+    # alleen 's nachts en één per dag
+    fake_time = lambda hour: SimpleNamespace(localtime=lambda: SimpleNamespace(tm_hour=hour), strftime=backup.time.strftime, time=backup.time.time)
+    monkeypatch.setattr(backup, "time", fake_time(4))
+    assert not backup.due()
+    today.unlink()
+    assert backup.due()
+    monkeypatch.setattr(backup, "time", fake_time(2))
+    assert not backup.due()
+    # zoeken en terugzetten: alleen wat gevonden wordt
+    backup.make()
+    assert [f["naam"] for f in backup.found()][0] == backup.filename()
+    assert backup.restore_file("/mnt/Backup/glassos-backup/" + backup.filename())["skipped"] == []
+    with pytest.raises(Fout, match="niet gevonden"):
+        backup.restore_file("/etc/passwd")
+    with pytest.raises(Fout, match="niet gevonden"):
+        backup.restore_file("/mnt/Backup/glassos-backup/../../../etc/passwd")
+
+
+def test_schijf_niet_aangekoppeld_geen_back_up_op_systeemschijf(root):
+    from glassos.apps import backup
+    (root.path / "mnt/Backup").mkdir(parents=True)
+    backup.set_mount("/mnt/Backup")
+    finish(jobs.get("backup"))
+    (root.path / "mnt/Backup").rename(root.path / "mnt/Weggehaald")
+    with pytest.raises(Fout, match="niet aangekoppeld"):
+        backup.make()
+    assert not (root.path / "mnt/Backup").exists()
+
+
+def test_terugzetten_stopt_als_appdata_schijf_ontbreekt(root):
+    from glassos.apps import backup
+    data = {"soort": backup.KIND, "instellingen": {"appdata_mount": "/mnt/Weg"}, "apps": [{"name": "web", "compose": SIMPLE}]}
+    with pytest.raises(Fout, match="Koppel die eerst aan"):
+        backup.restore(data)
+    assert not store.exists("web")
+
+
 def test_eigen_volgorde(root):
     for name in ("a", "b", "c"):
         store.save(name, SIMPLE)

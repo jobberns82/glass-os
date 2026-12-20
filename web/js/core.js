@@ -13,6 +13,7 @@ export function h(tag, props = {}, ...children) {
 }
 
 const PATHS = {
+  download: "M12 3v12M7 10l5 5 5-5M4 21h16",
   home: "M3 11l9-8 9 8M5 9v12h14V9", apps: "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z",
   disk: "M4 6h16v12H4zM4 13h16M8 16h.01", users: "M16 20v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2M9 10a4 4 0 100-8 4 4 0 000 8zM22 20v-2a4 4 0 00-3-3.9",
   share: "M18 8a3 3 0 100-6 3 3 0 000 6zM6 15a3 3 0 100-6 3 3 0 000 6zM18 22a3 3 0 100-6 3 3 0 000 6zM8.6 13.5l6.8 4M15.4 6.5l-6.8 4",

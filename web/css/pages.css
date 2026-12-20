@@ -22,6 +22,7 @@
 .logo { border-radius: 14px; object-fit: contain; display: grid; place-items: center; font-weight: 700; font-size: 22px; background: var(--line); }
 
 .editor .meta { display: grid; gap: 10px; grid-template-columns: 1fr 1fr 1.4fr auto auto; align-items: end; }
+.editor textarea.code.dropping { outline: 2px dashed var(--accent, #5b6cf0); outline-offset: -4px; }
 .editor textarea.code { min-height: 460px; resize: vertical; white-space: pre; overflow-wrap: normal; }
 .tabs { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 10px; align-items: center; }
 .tabs button.tab { padding: 5px 12px; border-radius: 9px; color: var(--soft); }

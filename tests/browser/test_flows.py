@@ -224,3 +224,64 @@ def test_mobiel_menu(page):
     assert not page.locator(".side a[data-id=apps]").is_visible()
     page.set_viewport_size({"width": 1300, "height": 800})
     assert page.locator(".side a[data-id=apps]").is_visible() and not page.locator(".side .burger").is_visible()
+
+
+def test_meerdere_mappen_delen(page):
+    for naam in ("Media", "Films"):
+        (page.server.path / "mnt" / naam).mkdir(parents=True)
+    sign_in(page)
+    page.goto(page.base + "#/shares")
+    page.wait_for_selector("text=Nog geen shares")
+    page.click("text=Nieuwe share")
+    page.click("text=Meerdere mappen tegelijk")
+    page.wait_for_selector("text=Meerdere mappen delen")
+    page.wait_for_selector("dialog label.row input[type=checkbox]")
+    boxes = page.locator("dialog label.row input[type=checkbox]")
+    assert boxes.count() >= 2
+    page.screenshot(path="/tmp/meerdere.png")
+    assert not page.locator(".toast.error").count()
+
+
+def test_compose_downloaden_en_slepen(page):
+    sign_in(page)
+    paste_new(page, "services:\n  web:\n    image: nginx\n")
+    page.fill("input[name=name]", "demo")
+    page.click("button:has-text('Installeren')")
+    page.wait_for_selector("[data-app=demo]")
+    # downloaden: via het menu van de tegel
+    page.click("[data-app=demo] [aria-label=Meer]")
+    with page.expect_download() as download:
+        page.click(".menu :text-is('Compose downloaden')")
+    assert download.value.suggested_filename == "demo-docker-compose.yml"
+    assert "image: nginx" in open(download.value.path()).read()
+    page.goto(page.base + "#/app/demo")
+    page.wait_for_selector("[aria-label='Compose downloaden']")
+    page.screenshot(path="/tmp/editor.png")
+    # slepen: een yaml-bestand in een nieuw compose-veld
+    page.goto(page.base + "#/app")
+    page.wait_for_selector("textarea[name=compose]")
+    page.evaluate("""(yaml) => {
+      const data = new DataTransfer();
+      data.items.add(new File([yaml], "docker-compose.yml", { type: "text/yaml" }));
+      document.querySelector("textarea[name=compose]").dispatchEvent(new DragEvent("drop", { dataTransfer: data, bubbles: true, cancelable: true }));
+    }""", "services:\n  web:\n    image: redis\n")
+    page.wait_for_selector("input[data-key$='|image']")
+    assert "image: redis" in text(page)
+
+
+def test_back_up_naar_schijf_en_terugzetten(page):
+    sign_in(page)
+    page.evaluate("""() => fetch('/api/disks/mount', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ device: '/dev/sdb1' }) })""")
+    page.wait_for_timeout(1500)
+    page.goto(page.base + "#/instellingen")
+    page.wait_for_selector("select[name=backup]")
+    page.select_option("select[name=backup]", index=1)
+    page.wait_for_selector(".toast:has-text('Back-up wordt gemaakt')")
+    page.wait_for_timeout(1500)
+    page.reload()
+    page.wait_for_selector("select[name=backup]")
+    page.click("button:has-text('Terugzetten')")
+    page.wait_for_selector("dialog :text('glassos-backup-')")
+    page.click("dialog button:has-text('Terugzetten')")
+    page.wait_for_selector("text=Back-up teruggezet")
+    assert not page.locator(".toast.error").count()

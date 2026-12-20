@@ -41,6 +41,21 @@ export default async function editor(page, [name]) {
   });
   const form = createForm(formBox, sync);
   text.addEventListener("input", () => sync.typed());
+  // Een yaml-bestand in het veld slepen vervangt de tekst, net als plakken.
+  const over = (on) => text.classList.toggle("dropping", on);
+  text.addEventListener("dragover", (e) => { if (e.dataTransfer?.types.includes("Files")) { e.preventDefault(); over(true); } });
+  text.addEventListener("dragleave", () => over(false));
+  text.addEventListener("drop", async (e) => {
+    const dropped = e.dataTransfer?.files?.[0];
+    if (!dropped) return;
+    e.preventDefault();
+    over(false);
+    if (dropped.size > 1024 * 1024) return toast("Dit bestand is te groot voor een compose", "error");
+    const content = await dropped.text();
+    if (content.includes("\0")) return toast("Dit is geen tekstbestand", "error");
+    text.value = content;
+    sync.typed();
+  });
 
   const save = button(existing ? "Opslaan" : "Installeren", async () => {
     save.disabled = true;
@@ -65,7 +80,10 @@ export default async function editor(page, [name]) {
       h("label", { class: "field" }, "Naam", slug), h("label", { class: "field" }, "Weergavenaam", title),
       h("label", { class: "field" }, "Link", url), h("div", { class: "field" }, preview, file),
       h("label", { class: "check" }, auto, "Automatisch bijwerken")),
-    h("div", { class: "panel glass" }, h("h2", {}, "Compose"), text),
+    h("div", { class: "panel glass" },
+      h("div", { class: "line" }, h("h2", { class: "grow" }, "Compose"),
+        existing ? h("a", { class: "icon", href: `/api/apps/${name}/compose`, title: "Compose downloaden", "aria-label": "Compose downloaden", download: "" }, icon("download")) : null),
+      text),
     problem, formBox);
 
   if (existing) {

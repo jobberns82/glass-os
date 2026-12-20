@@ -65,6 +65,7 @@ function more(anchor, app) {
   menu(anchor, [["edit", "Bewerken", edit[2]], restart, power, info, logs, terminal,
     app.containers.length > 1 && ["apps", "Containers", () => containers(app)],
     app.update && ["update", "Bijwerken", () => act(app.name, "update")],
+    ["download", "Compose downloaden", () => { location.href = `/api/apps/${app.name}/compose`; }],
     ["shield", "Rechten herstellen", () => act(app.name, "rechten")],
     ["trash", "Verwijderen", () => confirmDialog(`${app.title} verwijderen`, "De containers en de compose worden verwijderd. De appdata blijft staan.", "Verwijderen",
       () => api(`/api/apps/${app.name}/action`, { action: "delete" }))],

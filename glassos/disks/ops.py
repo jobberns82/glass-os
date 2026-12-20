@@ -5,7 +5,7 @@ import tempfile
 import threading
 from . import fstab, info, usage
 from ..apps import actions, appdata, store
-from ..core import log, paths, run, validate
+from ..core import log, paths, run, store as config, validate
 from ..core.errors import Fout
 
 COUNT_LIMIT = 100_000
@@ -221,6 +221,21 @@ def mount(job, device, label="", fresh=False, readonly=False, journal=False):
         os.chown(folder, 1000, 1000) if not paths.DEV else None
     wait_for_docker(target)
     return target
+
+
+def choose_appdata(mount):
+    """Kies de schijf voor appdata. Bestaande apps houden hun eigen plek."""
+    valid = [m for d in info.disks() if not d["system"] for p in d["parts"] for m in p["mounts"]
+             if p["fstype"].startswith(("ext", "xfs", "btrfs"))]
+    if mount and mount not in valid:
+        raise Fout("Kies een aangekoppelde schijf met ext4, xfs of btrfs")
+    for name in store.names():
+        if not store.meta(name).get("appdata"):
+            store.set_meta(name, appdata=str(appdata.root()))
+    os.makedirs(paths.p(mount) / "appdata" if mount else paths.p(appdata.SYSTEM), exist_ok=True)
+    config.set_config(appdata_mount=mount)
+    wait_for_docker(mount)
+    log.add("appdata", f"Appdata staat nu op {mount or 'de systeemschijf'}")
 
 
 def wait_for_docker(mountpoint):

@@ -40,6 +40,11 @@ export async function settings(page) {
   const appdata = h("select", { name: "appdata" }, h("option", { value: "" }, "Systeemschijf"), mounts.map((m) => h("option", { value: m }, m)));
   if (disks.appdata && !mounts.includes(disks.appdata)) appdata.append(h("option", { value: disks.appdata }, `${disks.appdata} (niet aangekoppeld)`));
   appdata.value = disks.appdata;
+  const auto = (await api("/api/backup/found")).auto;
+  const backupDisk = h("select", { name: "backup" }, h("option", { value: "" }, "Automatische back-up uit"), mounts.map((m) => h("option", { value: m }, m)));
+  if (auto && !mounts.includes(auto)) backupDisk.append(h("option", { value: auto }, `${auto} (niet aangekoppeld)`));
+  backupDisk.value = auto;
+  backupDisk.onchange = () => attempt(() => api("/api/backup/auto", { mount: backupDisk.value }), backupDisk.value ? "Back-up wordt gemaakt" : "Opgeslagen");
   const card = (title, content, action) => h("div", { class: "panel glass card" }, h("h2", {}, title), content, h("div", { class: "foot" }, action));
   page.append(h("div", { class: "head" }, h("h1", {}, "Instellingen")), h("div", { class: "grid cards" },
     card("Servernaam", hostname, button("Opslaan", () => attempt(() => api("/api/settings", { hostname: hostname.value }), "Opgeslagen"))),
@@ -49,7 +54,8 @@ export async function settings(page) {
     card("Wachtwoord", h("div", { class: "soft" }, data.user), button("Wijzigen", () => formDialog("Wachtwoord wijzigen",
       [{ name: "old", label: "Huidig wachtwoord", type: "password" }, { name: "new", label: "Nieuw wachtwoord", type: "password" }], "Wijzigen",
       async (v) => { await api("/api/password", v); toast("Wachtwoord gewijzigd"); }))),
-    card("Back-up", h("div", { class: "soft" }, "Apps, logo's en shares in één bestand. Zonder appdata."),
+    card("Back-up", [h("div", { class: "soft" }, "Apps, shares, gebruikers en instellingen in één bestand. Zonder appdata."),
+      backupDisk, h("div", { class: "small soft" }, "Elke nacht een back-up op die schijf, de laatste 7 blijven bewaard. Het bestand bevat wachtwoordhashes en wachtwoorden uit compose-bestanden: bewaar het veilig.")],
       [h("a", { class: "btn", href: "/api/backup", download: "" }, "Downloaden"), button("Terugzetten", restore)]),
     card("Server", h("div", { class: "soft" }, data.hostname), [
       button("Herstarten", () => confirmDialog("Server herstarten", "Alle apps stoppen even. glassOS is na de herstart vanzelf weer bereikbaar.", "Herstarten",
@@ -58,18 +64,33 @@ export async function settings(page) {
         async () => { await api("/api/power", { what: "shutdown" }); toast("De server wordt afgesloten"); }))])));
 }
 
-// Kies een back-upbestand en zet terug wat nog niet bestaat.
-function restore() {
+// Wat er is teruggezet en wat is overgeslagen.
+export function restored(result) {
+  const { done, skipped } = result;
+  dialog("Back-up teruggezet", h("div", { class: "rows" },
+    done.length ? done.map((d) => h("div", { class: "row" }, d)) : h("div", { class: "row soft" }, "Niets teruggezet"),
+    skipped.map((s) => h("div", { class: "row soft" }, `Overgeslagen: ${s}`))));
+}
+
+// Back-ups die op aangekoppelde schijven staan, met een knop per back-up.
+export function foundList(found, onDone) {
+  return found.map((f) => h("div", { class: "row" },
+    h("span", { class: "grow cut" }, h("div", {}, f.naam), h("div", { class: "small soft" }, `${new Date(f.tijd * 1000).toLocaleString("nl-NL", { dateStyle: "medium", timeStyle: "short" })} · ${bytes(f.grootte)}`)),
+    button("Terugzetten", () => attempt(async () => { const result = await api("/api/backup/restore-file", { path: f.path }); onDone(result); }))));
+}
+
+// Kies een back-up van een schijf, of een bestand, en zet terug wat nog niet bestaat.
+async function restore() {
+  const { found } = await api("/api/backup/found");
   const input = h("input", { type: "file", accept: ".json,application/json" });
   input.onchange = () => attempt(async () => {
     let backup;
     try { backup = JSON.parse(await input.files[0].text()); } catch { throw new Error("Dit is geen back-up van glassOS"); }
-    const { done, skipped } = await api("/api/backup/restore", { backup });
-    dialog("Back-up teruggezet", h("div", { class: "rows" },
-      done.length ? done.map((d) => h("div", { class: "row" }, d)) : h("div", { class: "row soft" }, "Niets teruggezet"),
-      skipped.map((s) => h("div", { class: "row soft" }, `Overgeslagen: ${s}`))));
+    restored(await api("/api/backup/restore", { backup }));
   });
-  input.click();
+  if (!found.length) return input.click();
+  dialog("Back-up terugzetten", h("div", { class: "rows" }, foundList(found, restored),
+    h("div", { class: "row" }, h("span", { class: "grow soft" }, "Een bestand van je computer"), button("Kiezen…", () => input.click()))));
 }
 
 // Wacht tot de server weg is en weer terugkomt, en laad dan opnieuw.

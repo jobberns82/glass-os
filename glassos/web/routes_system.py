@@ -1,8 +1,6 @@
 """Routes voor login, dashboard, gebruikers, shares, updates en de rest."""
 import json
-import re
 import socket
-import time
 from .server import COOKIE, Raw, route
 from ..apps import actions, appdata, backup
 from ..core import jobs, log, paths, store
@@ -89,6 +87,11 @@ def inspect_share(request):
 def save_share(request):
     shares.save(request.text("name"), request.text("path"), request.get("read") or [], request.get("write") or [],
                 request.get("own") is True, request.get("new") is True)
+
+
+@route("POST", "/api/shares/many")
+def save_many_shares(request):
+    shares.save_many(request.get("paths") or [], request.get("read") or [], request.get("write") or [], request.get("own") is True)
 
 
 @route("POST", "/api/shares/delete")
@@ -178,9 +181,22 @@ def power(request):
 
 @route("GET", "/api/backup")
 def make_backup(request):
-    host = re.sub(r"[^A-Za-z0-9-]", "", socket.gethostname()) or "server"
-    return Raw(json.dumps(backup.export(), indent=1, ensure_ascii=False).encode(), "application/json",
-               f"glassos-backup-{host}-{time.strftime('%Y-%m-%d')}.json")
+    return Raw(json.dumps(backup.export(), indent=1, ensure_ascii=False).encode(), "application/json", backup.filename())
+
+
+@route("GET", "/api/backup/found")
+def found_backups(request):
+    return {"found": backup.found(), "auto": backup.mount() or ""}
+
+
+@route("POST", "/api/backup/auto")
+def auto_backup(request):
+    backup.set_mount(request.text("mount"))
+
+
+@route("POST", "/api/backup/restore-file")
+def restore_backup_file(request):
+    return backup.restore_file(request.text("path"))
 
 
 @route("POST", "/api/backup/restore", limit=64 * 1024 * 1024)

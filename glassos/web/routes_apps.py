@@ -30,6 +30,14 @@ def app(request):
             "previous": (store.folder(name) / store.PREVIOUS).is_file()}
 
 
+@route("GET", r"/api/apps/([^/]+)/compose")
+def compose_file(request):
+    name = validate.check("app", request.args[0])
+    if not store.exists(name):
+        raise Fout("Deze app bestaat niet", 404)
+    return Raw(store.read(name).encode(), "text/yaml; charset=utf-8", f"{name}-docker-compose.yml")
+
+
 @route("GET", r"/api/apps/([^/]+)/logo")
 def logo(request):
     data = (store.folder(request.args[0]) / "logo").read_bytes() if store.meta(request.args[0]).get("logo") else b""

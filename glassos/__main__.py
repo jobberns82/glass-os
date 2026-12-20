@@ -2,7 +2,7 @@
 import os
 import threading
 import time
-from .apps import actions, appdata, store as apps, updates
+from .apps import actions, appdata, backup, store as apps, updates
 from .core import jobs, log, paths
 from .web import server
 
@@ -26,6 +26,8 @@ def watch():
             if time.time() - last_check > CHECK_EVERY and not jobs.busy("app-updates"):
                 last_check = time.time()
                 jobs.start("app-updates", "Apps controleren op updates", updates.check)
+            if backup.due() and not jobs.busy("backup"):
+                jobs.start("backup", "Back-up maken", lambda job: backup.make())
         except Exception as error:
             log.error("fout", f"Bewaking: {error!r}")
 

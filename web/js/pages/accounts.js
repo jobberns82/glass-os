@@ -51,20 +51,64 @@ export async function shares(page) {
   every(page, 3000, async () => { if (!data.installed || !data.visible || data.job?.status === "bezig") await draw(); });
 }
 
-function editShare(data, share, done) {
-  const name = h("input", { value: share?.name || "", readOnly: !!share, "aria-label": "Naam" });
-  const path = h("input", { value: share?.path || "", placeholder: "/mnt/Media", "aria-label": "Map", onchange: () => check() });
+function rightsRows(data, share, changed) {
   const rights = {};
-  const state = h("div");
-  const own = h("input", { type: "checkbox", checked: true });
   const rows = data.users.map((user) => {
-    const select = h("select", { style: "width:auto", "aria-label": user, onchange: () => check() }, [["", "geen toegang"], ["read", "lezen"], ["write", "lezen en schrijven"]].map(([v, t]) => h("option", { value: v }, t)));
+    const select = h("select", { style: "width:auto", "aria-label": user, onchange: changed }, [["", "geen toegang"], ["read", "lezen"], ["write", "lezen en schrijven"]].map(([v, t]) => h("option", { value: v }, t)));
     select.value = share?.write.includes(user) ? "write" : share?.read.includes(user) ? "read" : "";
     rights[user] = select;
     return h("div", { class: "row" }, h("span", { class: "grow" }, user),
       data.samba.includes(user) ? null : h("button", { type: "button", class: "link small", onclick: () => sambaPassword(user, async () => { data.samba.push(user); }) }, "wachtwoord instellen"), select);
   });
   const chosen = (kind) => Object.entries(rights).filter(([, s]) => s.value === kind).map(([u]) => u);
+  return { rights, rows, chosen };
+}
+
+function manyShares(data, done) {
+  let parent = "/mnt";
+  const where = h("div", { class: "line" }, h("span", { class: "grow soft mono" }));
+  const list = h("div", { class: "rows", style: "max-height:30vh;overflow:auto" });
+  const { rows, chosen } = rightsRows(data, null, () => {});
+  const own = h("input", { type: "checkbox", checked: true });
+  const boxes = [];
+  const load = async (next) => {
+    try {
+      const info = await api(`/api/files?path=${encodeURIComponent(next)}`);
+      parent = info.path;
+      where.firstChild.textContent = parent;
+      boxes.length = 0;
+      const taken = data.shares.map((s) => s.path);
+      list.replaceChildren(...info.entries.filter((e) => e.dir).map((e) => {
+        const full = `${parent}/${e.name}`;
+        const tick = h("input", { type: "checkbox", disabled: taken.includes(full) });
+        boxes.push([tick, full]);
+        return h("label", { class: "row check" }, tick, h("span", { class: "grow" }, e.name), taken.includes(full) ? h("span", { class: "small soft" }, "al gedeeld") : null);
+      }));
+      if (!boxes.length) list.replaceChildren(h("div", { class: "row soft" }, "Geen mappen"));
+    } catch (error) { toast(error.message, "error"); }
+  };
+  where.append(iconButton("folder", "Andere map kiezen", () => pickFolder(parent, load)));
+  const box = dialog("Meerdere mappen delen", h("div", { class: "stack" },
+    h("div", { class: "small soft" }, "Elke gekozen map wordt een eigen share met de mapnaam als naam."), where, list,
+    h("div", { class: "rows" }, rows),
+    h("label", { class: "check", style: "white-space:normal" }, own, "Eigenaar van lege of systeemmappen wijzigen naar schrijver")), [
+    button("Opslaan", async () => {
+      const paths = boxes.filter(([b]) => b.checked).map(([, p]) => p);
+      const ok = await attempt(async () => {
+        await api("/api/shares/many", { paths, read: chosen("read"), write: chosen("write"), own: own.checked });
+        await done();
+      });
+      if (ok) box.close();
+    }, "primary")]);
+  load(parent);
+}
+
+function editShare(data, share, done) {
+  const name = h("input", { value: share?.name || "", readOnly: !!share, "aria-label": "Naam" });
+  const path = h("input", { value: share?.path || "", placeholder: "/mnt/Media", "aria-label": "Map", onchange: () => check() });
+  const state = h("div");
+  const own = h("input", { type: "checkbox", checked: true });
+  const { rights, rows, chosen } = rightsRows(data, share, () => check());
   async function check() {
     if (!path.value) return state.replaceChildren();
     try {
@@ -76,6 +120,7 @@ function editShare(data, share, done) {
   const box = dialog(share ? `Share ${share.name}` : "Nieuwe share", h("div", { class: "stack" },
     h("label", { class: "field" }, "Naam", name),
     h("div", { class: "line" }, path, iconButton("folder", "Map kiezen", () => pickFolder(path.value, (p) => { path.value = p; if (!name.value) name.value = p.split("/").pop(); check(); }))),
+    share ? null : h("button", { type: "button", class: "link small", onclick: () => { box.close(); manyShares(data, done); } }, "Meerdere mappen tegelijk"),
     h("div", { class: "rows" }, rows), state), [
     button("Opslaan", async () => {
       const ok = await attempt(async () => {

@@ -110,6 +110,27 @@ def save(name, path, read, write, take_ownership=False, new=True):
     log.add("share", f"{name} opgeslagen ({path})")
 
 
+def save_many(folders, read, write, take_ownership=False):
+    """Meerdere mappen tegelijk delen: één share per map, met de mapnaam als sharenaam. Alles of niets."""
+    folders = [check_path(folder) for folder in folders]
+    if not folders:
+        raise Fout("Kies minstens één map")
+    if not read and not write:
+        raise Fout("Kies minstens één gebruiker")
+    for user in set(read) | set(write):
+        users.get(user)
+    names = [os.path.basename(folder) for folder in folders]
+    taken = {s["name"].lower() for s in listing()}
+    seen = set()
+    for name in names:
+        validate.check("share", name)
+        if name.lower() in taken or name.lower() in seen:
+            raise Fout(f"Er bestaat al een share met de naam {name}")
+        seen.add(name.lower())
+    for name, folder in zip(names, folders):
+        save(name, folder, read, write, take_ownership)
+
+
 def chown_tree(path, uid, gid):
     device = os.lstat(path).st_dev
     for base, folders, files in os.walk(path):
