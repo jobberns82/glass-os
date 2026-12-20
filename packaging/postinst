@@ -3,9 +3,6 @@ set -e
 if [ "$1" = configure ] && [ -d /run/systemd/system ]; then
   systemctl daemon-reload
   systemctl enable --now docker.service || true
-  # Het standaard NAT-netwerk voor virtuele machines; glassOS zet het ook aan bij het starten van een machine.
-  virsh -c qemu:///system net-autostart default >/dev/null 2>&1 || true
-  virsh -c qemu:///system net-start default >/dev/null 2>&1 || true
   systemctl enable glassos.service
   systemctl restart glassos.service
 fi

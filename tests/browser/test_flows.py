@@ -224,29 +224,3 @@ def test_mobiel_menu(page):
     assert not page.locator(".side a[data-id=apps]").is_visible()
     page.set_viewport_size({"width": 1300, "height": 800})
     assert page.locator(".side a[data-id=apps]").is_visible() and not page.locator(".side .burger").is_visible()
-
-
-def test_machine_maken(page, tmp_path):
-    sign_in(page)
-    page.goto(page.base + "#/machines")
-    page.wait_for_selector("text=Nog geen machines")
-    page.click("button:has-text('Nieuwe machine')")
-    page.fill("input[name=name]", "windows")
-    page.select_option("select[name=system]", "win11")
-    assert page.input_value("input[name=memory]") == "8" and page.input_value("input[name=disk]") == "80"
-    page.fill("input[name=memory]", "2")
-    page.fill("input[name=cpus]", "1")
-    page.fill("input[name=disk]", "20")
-    iso = tmp_path / "win11.iso"
-    iso.write_bytes(b"iso" * 1000)
-    page.set_input_files("dialog input[type=file]", str(iso))
-    page.wait_for_function("document.querySelector('select[name=iso]').value.endsWith('win11.iso')")
-    page.click("dialog button:has-text('Maken')")
-    page.wait_for_selector(".rows b:has-text('windows')")
-    assert "Windows 11 · 2 GB · 1 kern" in page.inner_text(".rows")
-    page.click("[aria-label=Afsluiten]")
-    page.wait_for_selector("[aria-label=Starten]")
-    page.click("[aria-label=Meer]")
-    page.click(".menu :text-is('Verwijderen')")
-    page.click("dialog button.danger")
-    page.wait_for_selector("text=Nog geen machines")

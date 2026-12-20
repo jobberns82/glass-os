@@ -1,16 +1,7 @@
 # Wijzigingen
 
-## 1.6.1
-- Machines: duidelijke melding als een andere dienst (zoals AdGuard of Pi-hole) poort 53 bezet houdt.
-- Machines: de keuzes voor een nieuwe machine worden alleen opgehaald als dat venster open is; de pagina ververst lichter.
-- Machines: ISO-lijst na uploaden of downloaden ververst op één plek.
-
-## 1.6.0
-- Nieuw: pagina Machines voor virtuele machines (KVM/QEMU via libvirt). Windows 11, Windows 10 en Linux, met een voorstel voor geheugen, kernen en schijf dat aan te passen is.
-- Opslag per machine op een schijf naar keuze; ISO uploaden, kiezen uit een map of downloaden via een link.
-- Het scherm van een machine opent in glassOS, achter dezelfde login, met volledig scherm en Ctrl+Alt+Del.
-- Machines draaien achter NAT op het standaard netwerk van libvirt; het netwerk van de server verandert niet.
-- Uitgeschakelde icoonknoppen zijn nu ook zichtbaar uitgeschakeld.
+## 1.6.2
+- Machines (virtuele machines) zijn er weer uit. Verder is alles gelijk aan 1.5.0.
 
 ## 1.5.0
 - Updates: elke app met logo, versie (oud en nieuw, als de maker die meegeeft) en een eigen knop Bijwerken.

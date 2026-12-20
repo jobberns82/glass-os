@@ -32,8 +32,7 @@ button { font: inherit; color: inherit; cursor: pointer; background: none; borde
 .btn.danger { background: var(--red); border-color: transparent; color: #fff; font-weight: 600; }
 .btn:disabled { opacity: .45; cursor: default; }
 .icon { width: 30px; height: 30px; display: inline-grid; place-items: center; border-radius: 8px; flex: none; }
-.icon:hover:not(:disabled), .btn:not(.primary):not(.danger):hover { background: var(--line); }
-.icon:disabled { opacity: .35; cursor: default; }
+.icon:hover, .btn:not(.primary):not(.danger):hover { background: var(--line); }
 .icon svg { width: 17px; height: 17px; }
 .link { color: var(--accent); }
 

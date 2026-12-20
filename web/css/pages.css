@@ -59,15 +59,3 @@ dialog.wide { width: min(980px, 96vw); }
   .line { flex-wrap: wrap; }
   .line > input, .line > .prefixed { flex-basis: 40%; }
 }
-
-/* Machines: formulier in kolommen en het scherm, dat het venster vult. */
-dialog .grid.two, dialog .grid.three { margin: 0; gap: 10px; }
-dialog .grid.two { grid-template-columns: 1fr 1fr; }
-dialog .grid.three { grid-template-columns: repeat(3, 1fr); }
-.console { display: flex; flex-direction: column; height: calc(100vh - 56px); min-height: 320px; }
-.console .vnc { flex: 1; min-height: 0; border-radius: 14px; overflow: hidden; background: #10141f; }
-.console:fullscreen, .console.full { position: fixed; inset: 0; z-index: 50; height: auto; padding: 8px; background: var(--base); }
-.console:fullscreen .vnc, .console.full .vnc { border-radius: 0; }
-label.field .stack select { font-size: 14px; color: var(--text); }
-.machines .name { width: 180px; }
-@media (max-width: 640px) { .machines .name { flex: 1; width: auto; } .machines .facts { display: none; } }
