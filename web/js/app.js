@@ -3,6 +3,7 @@ import { h, icon, api, attempt, button, iconButton, themeSwitch, every, dialog }
 import dashboard from "./pages/dashboard.js";
 import apps from "./pages/apps.js";
 import editor from "./pages/editor.js";
+import machines from "./pages/machines.js";
 import disks from "./pages/disks.js";
 import { users, shares } from "./pages/accounts.js";
 import files from "./pages/files.js";
@@ -10,7 +11,7 @@ import { tasks, log, settings, terminal } from "./pages/system.js";
 import updates, { showRelease } from "./pages/updates.js";
 import setup from "./pages/setup.js";
 
-const NAV = [["dashboard", "home", "Dashboard", dashboard], ["apps", "apps", "Apps", apps], ["schijven", "disk", "Schijven", disks],
+const NAV = [["dashboard", "home", "Dashboard", dashboard], ["apps", "apps", "Apps", apps], ["machines", "screen", "Machines", machines], ["schijven", "disk", "Schijven", disks],
   ["gebruikers", "users", "Gebruikers", users], ["shares", "share", "Shares", shares], ["bestanden", "folder", "Bestanden", files],
   ["taakbeheer", "tasks", "Taakbeheer", tasks], ["updates", "update", "Updates", updates], ["instellingen", "gear", "Instellingen", settings],
   ["terminal", "terminal", "Terminal", terminal], ["logboek", "log", "Logboek", log]];

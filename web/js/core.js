@@ -26,6 +26,7 @@ const PATHS = {
   moon: "M21 13A9 9 0 1111 3a7 7 0 0010 10z", logout: "M9 21H5V3h4M16 17l5-5-5-5M21 12H9",
   copy: "M9 9h12v12H9zM5 15H3V3h12v2", cut: "M6 9a3 3 0 100-6 3 3 0 000 6zM6 21a3 3 0 100-6 3 3 0 000 6zM20 4L8 16M14 14l6 6M8 8l4 4",
   paste: "M9 3h6v4H9zM9 5H5v16h14V5h-4", shield: "M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z", back: "M19 12H5M12 19l-7-7 7-7",
+  screen: "M3 4h18v12H3zM8 20h8M12 16v4", expand: "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5",
 };
 export function icon(name) {
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");

@@ -8,6 +8,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, urlsplit
 from ..core import log, paths
 from ..core.errors import Fout
+from ..machines import console
 from ..system import auth, terminal
 
 ROUTES = []
@@ -77,8 +78,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         url = urlsplit(self.path)
-        if url.path == "/ws/terminal":
-            return self.websocket(parse_qs(url.query))
+        if url.path in ("/ws/terminal", "/ws/machine"):
+            return self.websocket(url.path, parse_qs(url.query))
         if url.path.startswith("/api/"):
             return self.api("GET", url, {})
         return self.static(url.path)
@@ -105,6 +106,14 @@ class Handler(BaseHTTPRequestHandler):
         except (ValueError, AssertionError):
             return self.json(400, {"error": "Ongeldig verzoek"})
         self.api("POST", url, body)
+
+    def do_PUT(self):
+        """Grote uploads: de route leest de inhoud zelf, in delen."""
+        url = urlsplit(self.path)
+        self.close_connection = True
+        if not self.same_origin():
+            return self.json(403, {"error": "Verzoek van een andere herkomst geweigerd"})
+        self.api("PUT", url, {})
 
     def api(self, method, url, body):
         for verb, pattern, function, public, _ in ROUTES:
@@ -140,7 +149,7 @@ class Handler(BaseHTTPRequestHandler):
         kind = {".js": "text/javascript", ".webmanifest": "application/manifest+json"}.get(target.suffix, kind)
         self.send(200, target.read_bytes(), kind)
 
-    def websocket(self, query):
+    def websocket(self, path, query):
         user = auth.user(self.token())
         key = self.headers.get("Sec-WebSocket-Key")
         if not user or not key or not self.same_origin():
@@ -150,11 +159,16 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Upgrade", "websocket")
         self.send_header("Connection", "Upgrade")
         self.send_header("Sec-WebSocket-Accept", terminal.accept_key(key))
+        if "binary" in self.headers.get("Sec-WebSocket-Protocol", ""):
+            self.send_header("Sec-WebSocket-Protocol", "binary")
         self.end_headers()
         self.close_connection = True
         self.connection.settimeout(None)
         try:
-            terminal.serve(self, user, query.get("container", [""])[0])
+            if path == "/ws/machine":
+                console.serve(self, user, query.get("name", [""])[0])
+            else:
+                terminal.serve(self, user, query.get("container", [""])[0])
         except (Fout, OSError, ValueError):
             pass
 
@@ -173,7 +187,7 @@ class DualStack(Server):
 
 
 def create(port, host=None):
-    from . import routes_apps, routes_disks, routes_system  # noqa: F401  (registreert de routes)
+    from . import routes_apps, routes_disks, routes_machines, routes_system  # noqa: F401  (registreert de routes)
     if host is None:
         try:
             return DualStack(("::", port), Handler)

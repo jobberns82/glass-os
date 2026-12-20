@@ -33,6 +33,7 @@ class Fake(run.Runner):
         self.calls = []
         self.fail = {}
         self.containers = {}
+        self.machines = {}
 
     def _part(self, path):
         for d in self.disks:
@@ -80,6 +81,32 @@ class Fake(run.Runner):
                                              "power_on_time": {"hours": 12043}}))
         if name == "docker":
             return self.docker(args)
+        if name == "virsh":
+            return self.virsh(args[3:])
+        if name == "virt-install":
+            self.machines[args[args.index("--name") + 1]] = "running"
+        return run.Result(0, "")
+
+    def virsh(self, args):
+        """Een eenvoudige libvirt: machines met een toestand."""
+        what, name = args[0], args[1] if len(args) > 1 else ""
+        if what == "list":
+            rows = [f" {'1' if s == 'running' else '-'}    {n}   {s}" for n, s in self.machines.items()]
+            return run.Result(0, "\n".join([" Id   Name   State", "-" * 20, *rows]) + "\n")
+        if what == "net-info":
+            return run.Result(0, "Name: default\nActive: yes\nAutostart: yes\nBridge: virbr0\n")
+        if name and name not in self.machines and what not in ("version", "net-start", "net-autostart"):
+            return run.Result(1, "", f"error: failed to get domain '{name}'")
+        if what == "start":
+            self.machines[name] = "running"
+        if what in ("destroy", "shutdown"):
+            self.machines[name] = "shut off"
+        if what == "undefine":
+            self.machines.pop(name)
+        if what == "vncdisplay":
+            return run.Result(0, "127.0.0.1:0\n") if self.machines[name] == "running" else run.Result(1, "", "error: not running")
+        if what == "domblklist":
+            return run.Result(0, " Type   Device   Target   Source\n---\n file   disk   sda   /x/schijf.qcow2\n file   cdrom   sdb   /x/a.iso\n")
         return run.Result(0, "")
 
     def docker(self, args):

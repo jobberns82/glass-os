@@ -1,5 +1,12 @@
 # Wijzigingen
 
+## 1.6.0
+- Nieuw: pagina Machines voor virtuele machines (KVM/QEMU via libvirt). Windows 11, Windows 10 en Linux, met een voorstel voor geheugen, kernen en schijf dat aan te passen is.
+- Opslag per machine op een schijf naar keuze; ISO uploaden, kiezen uit een map of downloaden via een link.
+- Het scherm van een machine opent in glassOS, achter dezelfde login, met volledig scherm en Ctrl+Alt+Del.
+- Machines draaien achter NAT op het standaard netwerk van libvirt; het netwerk van de server verandert niet.
+- Uitgeschakelde icoonknoppen zijn nu ook zichtbaar uitgeschakeld.
+
 ## 1.5.0
 - Updates: elke app met logo, versie (oud en nieuw, als de maker die meegeeft) en een eigen knop Bijwerken.
 - Knop Alles bijwerken op de pagina Apps en op de pagina Updates (bij twee of meer updates).

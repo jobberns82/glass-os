@@ -1,6 +1,6 @@
 # glassOS
 
-Visueel beheerpaneel voor een thuisserver met Debian 13 of Ubuntu 24.04 en nieuwer. Versie 1.5.0.
+Visueel beheerpaneel voor een thuisserver met Debian 13 of Ubuntu 24.04 en nieuwer. Versie 1.6.0.
 
 ## Installeren (één keer)
 
@@ -18,7 +18,7 @@ Debian zonder `sudo`: typ eerst `su -` met het rootwachtwoord en plak dan:
 wget -O /tmp/glassos.deb https://github.com/jobberns82/glass-os/releases/latest/download/glassos.deb && apt update && apt install -y /tmp/glassos.deb
 ```
 
-Docker komt vanzelf mee.
+Docker en alles voor virtuele machines (KVM, libvirt) komen vanzelf mee.
 
 ## Eerste start
 
@@ -28,6 +28,10 @@ Docker komt vanzelf mee.
 4. Ga naar Apps, kies Nieuwe app en plak een compose.
 
 ## Goed om te weten
+
+- Virtuele machines (pagina Machines) hebben virtualisatie in het BIOS nodig: SVM bij AMD, VT-x bij Intel.
+  Staat die uit, dan meldt glassOS dat. Machines zitten achter NAT: ze kunnen het internet op, maar zijn
+  van buiten alleen via het scherm in glassOS bereikbaar.
 
 - Alleen voor thuisgebruik. Zet glassOS niet open naar internet; HTTPS regelt een proxy.
 - Ieder gewoon Linux-account met een wachtwoord kan inloggen en heeft dan volledig beheer,

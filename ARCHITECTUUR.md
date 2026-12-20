@@ -5,6 +5,7 @@
 - `glassos/compose/` compose lezen en ter plekke wijzigen
 - `glassos/apps/`    apps beheren, rechten, app-updates
 - `glassos/disks/`   schijven, fstab, SMART
+- `glassos/machines/` virtuele machines (libvirt) en het scherm (VNC via websocket)
 - `glassos/system/`  login, gebruikers, shares, updates, metingen, terminal, bestanden
 - `glassos/web/`     HTTP-server en de routes per onderdeel
 - `web/`             interface (HTML, CSS, JavaScript, xterm.js)
@@ -19,6 +20,7 @@
 | Apps (compose, logo), logboek, pakketten | `/var/lib/glassos` |
 | Appdata op de systeemschijf | `/srv/glassos/appdata` |
 | Appdata op een schijf | `<aankoppelpunt>/appdata` |
+| Machines en ISO's | `<aankoppelpunt>/machines` of `/srv/glassos/machines` |
 
 ## Macht klein houden
 - De dienst draait als root (PAM, schijven, eigenaren van mappen).
@@ -41,5 +43,11 @@ tests (Chromium, Firefox en WebKit), dan komt er een release `vX.Y.Z`.
   systeemschijf kan aanmaken als een schijf ontbreekt. Docker wacht bij het opstarten
   op de appdata-schijf.
 - App-updates worden gevonden door de nieuwe image alvast te downloaden en te vergelijken.
+- Machines draaien met KVM/QEMU via libvirt (`qemu:///system`), op het standaard NAT-netwerk van
+  libvirt: geen netwerkbrug en geen wijziging aan het netwerk van de server. Docker weigert standaard
+  doorgestuurd verkeer; glassOS zet daarom twee regels voor `virbr0` in `DOCKER-USER`, de keten die
+  Docker daarvoor bedoelt. Het scherm (VNC) luistert alleen op 127.0.0.1 en gaat via de websocket
+  `/ws/machine`, achter de login. Windows krijgt UEFI, TPM (swtpm) en SATA/e1000e, zodat er geen
+  extra stuurprogramma's nodig zijn.
 - Shares schrijven als de eigenaar van de gedeelde map (`force user`), zodat bestaande
   bestanden niet aangepast hoeven te worden.
