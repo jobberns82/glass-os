@@ -1,5 +1,8 @@
 # Wijzigingen
 
+## 1.7.1
+- Automatische nachtelijke back-up en terugzetten vanaf een schijf zijn weer weg: niet veilig genoeg. Back-up maak en zet je terug met een bestand, handmatig.
+
 ## 1.7.0
 - Shares: meerdere mappen tegelijk delen. Bij Nieuwe share kies je Meerdere mappen tegelijk, vinkt de mappen aan en stelt één keer de rechten in; elke map wordt een eigen share met de mapnaam.
 - Apps: de compose van een app downloaden, via het menu van de tegel en op de app-pagina.

@@ -267,21 +267,3 @@ def test_compose_downloaden_en_slepen(page):
     }""", "services:\n  web:\n    image: redis\n")
     page.wait_for_selector("input[data-key$='|image']")
     assert "image: redis" in text(page)
-
-
-def test_back_up_naar_schijf_en_terugzetten(page):
-    sign_in(page)
-    page.evaluate("""() => fetch('/api/disks/mount', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ device: '/dev/sdb1' }) })""")
-    page.wait_for_timeout(1500)
-    page.goto(page.base + "#/instellingen")
-    page.wait_for_selector("select[name=backup]")
-    page.select_option("select[name=backup]", index=1)
-    page.wait_for_selector(".toast:has-text('Back-up wordt gemaakt')")
-    page.wait_for_timeout(1500)
-    page.reload()
-    page.wait_for_selector("select[name=backup]")
-    page.click("button:has-text('Terugzetten')")
-    page.wait_for_selector("dialog :text('glassos-backup-')")
-    page.click("dialog button:has-text('Terugzetten')")
-    page.wait_for_selector("text=Back-up teruggezet")
-    assert not page.locator(".toast.error").count()

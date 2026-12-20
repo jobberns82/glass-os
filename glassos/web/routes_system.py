@@ -184,21 +184,6 @@ def make_backup(request):
     return Raw(json.dumps(backup.export(), indent=1, ensure_ascii=False).encode(), "application/json", backup.filename())
 
 
-@route("GET", "/api/backup/found")
-def found_backups(request):
-    return {"found": backup.found(), "auto": backup.mount() or ""}
-
-
-@route("POST", "/api/backup/auto")
-def auto_backup(request):
-    backup.set_mount(request.text("mount"))
-
-
-@route("POST", "/api/backup/restore-file")
-def restore_backup_file(request):
-    return backup.restore_file(request.text("path"))
-
-
 @route("POST", "/api/backup/restore", limit=64 * 1024 * 1024)
 def restore_backup(request):
     return backup.restore(request.get("backup"))

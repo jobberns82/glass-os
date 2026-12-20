@@ -2,14 +2,13 @@
 Elke nacht kan glassOS er zelf een op een schijf naar keuze zetten; terugzetten kan uit zo'n bestand of uit een los bestand."""
 import base64
 import binascii
-import json
 import os
 import re
 import socket
 import time
 from . import actions, appdata, store
 from ..compose import model, validate as compose_check
-from ..core import jobs, log, paths, store as config, validate
+from ..core import jobs, log, paths, validate
 from ..core.errors import Fout
 from ..disks import ops
 from ..system import settings, shares, users
@@ -17,10 +16,6 @@ from ..system import settings, shares, users
 KIND = "glassos-backup"
 META = ("title", "url", "auto", "appdata", "actief")
 APPDATA_ROOTS = ("/srv/glassos/appdata", "/mnt/", "/media/")
-FOLDER = "glassos-backup"
-KEEP = 7
-NIGHT = 3  # uur waarna de nachtelijke back-up mag draaien
-NAME = re.compile(r"glassos-backup-[A-Za-z0-9-]+-\d{4}-\d{2}-\d{2}\.json")
 
 
 def filename():
@@ -155,75 +150,3 @@ def restore(data):
 
 
 # ---------- automatisch en terugzetten uit een bestand op een schijf ----------
-
-def mount():
-    """Waar de nachtelijke back-up heen gaat (aankoppelpunt), of None."""
-    return config.config().get("backup_mount") or None
-
-
-def set_mount(value):
-    value = os.path.normpath(str(value or "")) if value else ""
-    if value and (not value.startswith(APPDATA_ROOTS[1:]) or ".." in value or not value.isprintable()):
-        raise Fout("Kies een schijf onder /mnt of /media")
-    if value and not (os.path.ismount(paths.p(value)) or (paths.DEV and paths.p(value).is_dir())):
-        raise Fout("Deze schijf is niet aangekoppeld")
-    config.set_config(backup_mount=value)
-    log.add("back-up", f"Automatische back-up naar {value}" if value else "Automatische back-up uitgezet")
-    if value and not jobs.busy("backup"):
-        jobs.start("backup", "Back-up maken", lambda job: make())
-
-
-def make():
-    """Schrijf nu een back-up in de gekozen map en houd de laatste KEEP over. Nooit op een schijf die er niet is."""
-    where = mount()
-    if not where:
-        raise Fout("Er is geen schijf gekozen voor de back-up")
-    base = paths.p(where)
-    if not (os.path.ismount(base) or (paths.DEV and base.is_dir())):
-        raise Fout(f"De schijf {where} is niet aangekoppeld")
-    folder = base / FOLDER
-    folder.mkdir(exist_ok=True)
-    os.chmod(folder, 0o700)
-    target = folder / filename()
-    config.write_json(target, export(), 0o600)
-    for old in sorted(p for p in folder.iterdir() if NAME.fullmatch(p.name))[:-KEEP]:
-        old.unlink()
-    return str(target)
-
-
-def due():
-    """Is het tijd voor de nachtelijke back-up? Eén per dag, na NIGHT uur, en alleen als de schijf er is."""
-    where = mount()
-    if not where or time.localtime().tm_hour < NIGHT:
-        return False
-    base = paths.p(where)
-    if not (os.path.ismount(base) or (paths.DEV and base.is_dir())):
-        return False
-    return not (base / FOLDER / filename()).exists()
-
-
-def found():
-    """Back-ups op aangekoppelde schijven, nieuwste eerst."""
-    result = []
-    for top in ("/mnt", "/media"):
-        root = paths.p(top)
-        if not root.is_dir():
-            continue
-        for depth in ("*", "*/*"):
-            for folder in root.glob(f"{depth}/{FOLDER}"):
-                if folder.is_dir():
-                    result += [p for p in folder.iterdir() if NAME.fullmatch(p.name) and p.is_file()]
-    result.sort(key=lambda p: p.stat().st_mtime, reverse=True)
-    return [{"path": "/" + os.path.relpath(p, paths.ROOT), "naam": p.name, "tijd": int(p.stat().st_mtime),
-             "grootte": p.stat().st_size} for p in result]
-
-
-def restore_file(path):
-    """Alleen een bestand dat found() zelf aanwijst; nooit een willekeurig pad."""
-    if path not in [f["path"] for f in found()]:
-        raise Fout("Deze back-up is niet gevonden")
-    try:
-        data = json.loads(paths.p(path).read_text())
-    except (OSError, ValueError):
-        raise Fout("Deze back-up kon niet worden gelezen")
-    return restore(data)
