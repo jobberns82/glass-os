@@ -6,8 +6,9 @@ from ..core.errors import Fout
 
 
 def listing():
+    """Alleen gewone gebruikers (uid 1000 tot 60000). Daarboven staan accounts van programma's, zoals wsdd2 en libvirt-qemu."""
     return [{"name": u.pw_name, "uid": u.pw_uid, "full": u.pw_gecos.split(",")[0], "home": u.pw_dir}
-            for u in pwd.getpwall() if 1000 <= u.pw_uid < 65534]
+            for u in pwd.getpwall() if 1000 <= u.pw_uid < 60000]
 
 
 def get(name):

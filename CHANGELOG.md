@@ -1,5 +1,8 @@
 # Wijzigingen
 
+## 1.8.5
+- Gebruikers: accounts van programma's (zoals wsdd2 en libvirt-qemu) staan niet meer in de lijst. Alleen echte gebruikers worden getoond.
+
 ## 1.8.4
 - Images opruimen: een image met een naam maar zonder tag (zoals homebridge/homebridge:<none>) werd door Docker geweigerd. Zulke images worden nu op id verwijderd.
 

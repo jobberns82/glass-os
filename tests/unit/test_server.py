@@ -313,3 +313,10 @@ def test_updates_toont_voortgang_per_app(root, monkeypatch):
     jobs._jobs["app:web"].state = "bezig"
     data = routes_system.updates(type("R", (), {"query": {}})())
     assert data["apps"][0]["job"]["status"] == "bezig"
+
+
+def test_gebruikerslijst_zonder_programma_accounts(root, monkeypatch):
+    from glassos.system import users
+    fake = lambda name, uid: type("U", (), {"pw_name": name, "pw_uid": uid, "pw_gecos": name, "pw_dir": "/"})
+    monkeypatch.setattr(users.pwd, "getpwall", lambda: [fake("job", 1000), fake("wsdd2", 61184), fake("libvirt-qemu", 64055), fake("nobody", 65534)])
+    assert [u["name"] for u in users.listing()] == ["job"]
