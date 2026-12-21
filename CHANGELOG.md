@@ -1,5 +1,8 @@
 # Wijzigingen
 
+## 1.9.2
+- Zoeken naar app-updates controleert vier apps tegelijk in plaats van één voor één, zodat updates veel eerder verschijnen.
+
 ## 1.9.1
 - De zijbalk is terug. De indeling met tabbladen bovenin (1.9.0) is ingetrokken.
 
