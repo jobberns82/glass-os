@@ -1,5 +1,5 @@
 """Back-up van de instellingen: gebruikers, instellingen, apps (compose, naam, link, logo) en shares. Geen appdata.
-Elke nacht kan glassOS er zelf een op een schijf naar keuze zetten; terugzetten kan uit zo'n bestand of uit een los bestand."""
+Alleen handmatig: downloaden en terugzetten uit een bestand."""
 import base64
 import binascii
 import os

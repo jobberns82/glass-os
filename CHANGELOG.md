@@ -1,5 +1,8 @@
 # Wijzigingen
 
+## 1.8.7
+- Verouderde toelichting in de code over de automatische back-up verwijderd. Geen zichtbare wijzigingen.
+
 ## 1.8.6
 - Opschoning: ongebruikte variabelen en een ongebruikt veld weggehaald, architectuurbeschrijving bijgewerkt. Geen zichtbare wijzigingen.
 
