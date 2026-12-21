@@ -271,9 +271,8 @@ def test_compose_downloaden_en_slepen(page):
 
 def test_nieuwe_functies_in_beeld(page):
     sign_in(page)
-    page.goto(page.base + "#/updates")
-    page.wait_for_selector("text=Docker-images")
     page.goto(page.base + "#/instellingen")
+    page.wait_for_selector("text=Docker-images")
     page.wait_for_selector("text=Veiligheidsupdates")
     page.wait_for_selector("text=Meldingen")
 

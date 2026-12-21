@@ -1,4 +1,4 @@
-import { h, api, attempt, button, bytes, confirmDialog, dialog, every, jobNote, toast } from "../core.js";
+import { h, api, attempt, button, dialog, every, jobNote, toast } from "../core.js";
 import { act, logo } from "./apps.js";
 
 // Na bijwerken of terugdraaien wachten tot de nieuwe versie antwoordt.
@@ -28,13 +28,12 @@ export default async function updates(page) {
   const own = h("div", { class: "panel glass" });
   const system = h("div", { class: "panel glass" });
   const apps = h("div", { class: "panel glass" });
-  const images = h("div", { class: "panel glass" });
   const notes = h("div");
   page.append(h("div", { class: "head" }, h("h1", { class: "grow" }, "Updates"), button("Zoeken", () => attempt(async () => {
     await api("/api/updates/refresh", {});
     await api("/api/app-updates/check", {});
     await draw(true);
-  }))), notes, own, system, apps, images);
+  }))), notes, own, system, apps);
   let busy = false;
   async function draw(fresh) {
     const data = await api(`/api/updates${fresh ? "?fresh=1" : ""}`);
@@ -62,21 +61,6 @@ export default async function updates(page) {
           button("Bijwerken", async (e) => { e.currentTarget.disabled = true; await act(a.name, "update"); await draw(); }, "primary"));
       }) : h("div", { class: "row" }, h("span", { class: "grow soft" }, "Alle apps zijn actueel"))));
   }
-  async function drawImages() {
-    const { items, total } = await api("/api/images");
-    images.replaceChildren(h("h2", {}, "Docker-images"), h("div", { class: "rows" },
-      h("div", { class: "row" }, h("span", { class: "grow" }, items.length ? `${items.length} ongebruikt · ${bytes(total)}` : "Niets om op te ruimen"),
-        items.length ? button("Opruimen", () => confirmDialog("Ongebruikte images verwijderen",
-          `${items.length} images (${bytes(total)}) die geen enkele app gebruikt. Wat een app nodig heeft, blijft staan.`, "Verwijderen",
-          async () => {
-            const r = await api("/api/images/clean", {});
-            toast(r.failed.length ? `${r.removed} verwijderd, ${r.failed.length} geweigerd door Docker: ${r.failed[0]}` : `${r.removed} images verwijderd, ${bytes(r.freed)} vrijgemaakt`, r.failed.length ? "error" : "");
-            await drawImages();
-          })) : null),
-      items.map((i) => h("div", { class: "row small" }, h("span", { class: "grow cut" }, i.tags.join(", ") || i.id.replace("sha256:", "").slice(0, 12)),
-        h("span", { class: "soft" }, bytes(i.size))))));
-  }
   await draw();
-  await drawImages();
   every(page, 3000, draw);
 }

@@ -45,6 +45,8 @@ export async function settings(page) {
     "Automatisch installeren");
   const notify = h("div", { class: "stack" });
   drawNotify(notify);
+  const cleaning = h("div", { class: "stack" });
+  drawImages(cleaning);
   const card = (title, content, action) => h("div", { class: "panel glass card" }, h("h2", {}, title), content, h("div", { class: "foot" }, action));
   page.append(h("div", { class: "head" }, h("h1", {}, "Instellingen")), h("div", { class: "grid cards" },
     card("Servernaam", hostname, button("Opslaan", () => attempt(() => api("/api/settings", { hostname: hostname.value }), "Opgeslagen"))),
@@ -53,6 +55,7 @@ export async function settings(page) {
       button("Opslaan", () => attempt(() => api("/api/appdata", { mount: appdata.value }), "Opgeslagen"))),
     card("Veiligheidsupdates", [security, h("div", { class: "small soft" }, "Installeert alleen veiligheidsupdates van de distributie, zonder de server te herstarten.")], ""),
     card("Meldingen", notify, ""),
+    card("Docker-images", cleaning, ""),
     card("Wachtwoord", h("div", { class: "soft" }, data.user), button("Wijzigen", () => formDialog("Wachtwoord wijzigen",
       [{ name: "old", label: "Huidig wachtwoord", type: "password" }, { name: "new", label: "Nieuw wachtwoord", type: "password" }], "Wijzigen",
       async (v) => { await api("/api/password", v); toast("Wachtwoord gewijzigd"); }))),
@@ -67,6 +70,19 @@ export async function settings(page) {
 }
 
 const fromBase64 = (text) => Uint8Array.from(atob(text.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+
+// Ongebruikte Docker-images: alleen wat geen enkele container of app nodig heeft.
+async function drawImages(box) {
+  const { items, total } = await api("/api/images");
+  box.replaceChildren(h("div", { class: "soft" }, items.length ? `${items.length} ongebruikt · ${bytes(total)}` : "Niets om op te ruimen"),
+    items.length ? h("div", { class: "foot" }, button("Opruimen", () => confirmDialog("Ongebruikte images verwijderen",
+      `${items.length} images (${bytes(total)}) die geen enkele app gebruikt. Wat een app nodig heeft, blijft staan.`, "Verwijderen",
+      async () => {
+        const r = await api("/api/images/clean", {});
+        toast(r.failed.length ? `${r.removed} verwijderd, ${r.failed.length} geweigerd door Docker: ${r.failed[0]}` : `${r.removed} images verwijderd, ${bytes(r.freed)} vrijgemaakt`, r.failed.length ? "error" : "");
+        await drawImages(box);
+      }))) : null);
+}
 
 // Meldingen in de browser: per apparaat aan of uit.
 async function drawNotify(box) {

@@ -1,5 +1,8 @@
 # Wijzigingen
 
+## 1.8.2
+- Ongebruikte Docker-images opruimen staat nu onder Instellingen, niet meer op de pagina Updates.
+
 ## 1.8.1
 - Images opruimen: de lijst toonde ook tussenlagen van andere images, die Docker niet los wil verwijderen, waardoor opruimen niets leek te doen. Nu alleen echt losse images; weigert Docker er toch een, dan staat de reden in de melding en in het logboek.
 
