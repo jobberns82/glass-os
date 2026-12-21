@@ -201,3 +201,11 @@ def test_opruimen_meldt_wat_docker_weigert(root):
     result = images.clean()
     assert result["removed"] == 1 and result["freed"] == 200
     assert len(result["failed"]) == 1 and "dependent child images" in result["failed"][0]
+
+
+def test_opruimen_image_met_naam_maar_zonder_tag(root):
+    from glassos.apps import images
+    root.fake.images = [{"id": "sha256:oud", "tags": [("homebridge/homebridge", "<none>")], "size": 400}]
+    assert [i["tags"] for i in images.unused()] == [[]]
+    assert images.clean() == {"removed": 1, "freed": 400, "failed": []}
+    assert root.fake.images == []

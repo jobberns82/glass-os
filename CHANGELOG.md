@@ -1,5 +1,8 @@
 # Wijzigingen
 
+## 1.8.4
+- Images opruimen: een image met een naam maar zonder tag (zoals homebridge/homebridge:<none>) werd door Docker geweigerd. Zulke images worden nu op id verwijderd.
+
 ## 1.8.3
 - Updates: bij Alles bijwerken zie je nu per app "Bezig met bijwerken…", en een mislukte update wordt gemeld. De knop blijft uitgeschakeld zolang er een app wordt bijgewerkt.
 

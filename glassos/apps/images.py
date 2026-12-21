@@ -46,7 +46,7 @@ def unused():
         except ValueError:
             continue
         item = found.setdefault(row["ID"], {"id": row["ID"], "tags": []})
-        if row["Repository"] != "<none>":
+        if "<none>" not in (row["Repository"], row["Tag"]):  # zonder naam of zonder tag: verwijzen op id
             item["tags"].append(f"{row['Repository']}:{row['Tag']}")
     result = []
     for item in found.values():

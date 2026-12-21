@@ -90,7 +90,7 @@ class Fake(run.Runner):
     def docker(self, args):
         if args[1:3] == ["image", "ls"]:
             return run.Result(0, "\n".join(json.dumps({"ID": i["id"], "Repository": r, "Tag": t})
-                                            for i in self.images for r, t in i["tags"] or [("<none>", "<none>")]))
+                                            for i in self.images for r, t in i["tags"] or [("<none>", "<none>")]))  # een tag "<none>" komt ook voor
         if args[1:3] == ["image", "inspect"]:
             return run.Result(0, str(next((i["size"] for i in self.images if i["id"] == args[-1]), 0)))
         if args[1:3] == ["image", "rm"]:
