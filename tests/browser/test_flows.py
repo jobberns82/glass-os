@@ -141,7 +141,7 @@ def test_instellingen_uitgelijnd(page):
     page.wait_for_selector(".card >> nth=5")
     sizes = page.eval_on_selector_all(".card", "els => els.map(e => [e.offsetWidth, e.offsetHeight])")
     assert len({tuple(s) for s in sizes}) == 1
-    heights = page.eval_on_selector_all(".card input, .card select", "els => els.map(e => e.offsetHeight)")
+    heights = page.eval_on_selector_all(".card input:not([type=checkbox]), .card select", "els => els.map(e => e.offsetHeight)")
     assert max(heights) - min(heights) <= 1
     with page.expect_download() as download:
         page.get_by_text("Downloaden").click()
@@ -267,3 +267,27 @@ def test_compose_downloaden_en_slepen(page):
     }""", "services:\n  web:\n    image: redis\n")
     page.wait_for_selector("input[data-key$='|image']")
     assert "image: redis" in text(page)
+
+
+def test_nieuwe_functies_in_beeld(page):
+    sign_in(page)
+    page.goto(page.base + "#/updates")
+    page.wait_for_selector("text=Docker-images")
+    page.goto(page.base + "#/instellingen")
+    page.wait_for_selector("text=Veiligheidsupdates")
+    page.wait_for_selector("text=Meldingen")
+
+
+def test_fout_in_venster_is_zichtbaar(page):
+    sign_in(page)
+    page.goto(page.base + "#/gebruikers")
+    page.wait_for_selector("main h1")
+    page.evaluate("import('/js/core.js').then(m => m.dialog('Proef', m.h('div', {}, 'x'), []))")
+    page.wait_for_selector("dialog[open]")
+    page.evaluate("import('/js/core.js').then(m => m.toast('Proeffout', 'error'))")
+    toast = page.locator(".toast", has_text="Proeffout")
+    page.wait_for_timeout(600)
+    page.screenshot(path="/tmp/toast.png")
+    # De rest van de pagina is tijdens een venster inert; de melding moet dus zelf bovenaan de laag staan.
+    assert page.evaluate("document.getElementById('toasts').matches(':popover-open')")
+    assert toast.is_visible()

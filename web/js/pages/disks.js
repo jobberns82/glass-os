@@ -65,8 +65,10 @@ async function detail(page, name) {
           ["Gebruikt door", [data.users.appdata && "appdata", ...data.users.apps, ...data.users.shares].filter(Boolean).join(", ") || "niets"]]
           .map(([k, v]) => [h("dt", {}, k), h("dd", {}, v)]))),
       h("div", { class: "panel glass" }, h("h2", {}, "Partities"), h("div", { class: "rows" }, d.parts.length ? d.parts.map(partRow) : h("div", { class: "row soft" }, "Geen partities"))),
+      sleepPanel(d, data.sleep, draw),
       h("div", { class: "panel glass" }, h("h2", {}, "SMART"),
         !s.beschikbaar ? button("SMART installeren", () => attempt(() => api("/api/install", { what: "smart" }), "Installeren gestart"))
+          : s.slaapt ? h("div", { class: "soft" }, "De schijf slaapt. SMART wordt gelezen zodra hij weer actief is.")
           : !s.ondersteund ? h("div", { class: "soft" }, "Deze schijf geeft geen SMART-gegevens.")
           : [h("p", {}, s.goed ? "Gezond" : h("b", { style: "color:var(--red)" }, "Probleem gemeld"),
               s.temperatuur ? ` · ${s.temperatuur} °C` : "", s.uren ? ` · ${s.uren.toLocaleString("nl-NL")} draaiuren` : ""),
@@ -76,6 +78,20 @@ async function detail(page, name) {
   };
   await draw();
   every(page, 2000, async () => { if (wasBusy) await draw(); });
+}
+
+// Slaapstand: alleen voor draaiende schijven die dit laten instellen.
+function sleepPanel(d, sleep, draw) {
+  if (!sleep?.mogelijk) return "";
+  if (!sleep.geinstalleerd) return h("div", { class: "panel glass" }, h("h2", {}, "Slapen"),
+    button("hdparm installeren", () => attempt(() => api("/api/install", { what: "hdparm" }), "Installeren gestart")));
+  const label = (m) => (m === 0 ? "Uit" : m === 60 ? "Na 1 uur" : `Na ${m} minuten`);
+  const pick = h("select", { style: "width:auto", "aria-label": "Slapen na" }, sleep.opties.map((m) => h("option", { value: m }, label(m))));
+  pick.value = sleep.minuten;
+  pick.onchange = () => attempt(async () => { await api("/api/disks/sleep", { device: d.path, minutes: Number(pick.value) }); await draw(); }, "Opgeslagen");
+  return h("div", { class: "panel glass" }, h("h2", {}, "Slapen"), h("div", { class: "rows" },
+    h("div", { class: "row" }, h("span", { class: "grow" }, "Schijf laten slapen", h("div", { class: "small soft" },
+      `Nu ${sleep.nu}. Een app of share die vaak leest houdt de schijf wakker.`)), pick)));
 }
 
 function mountDialog(part, start) {

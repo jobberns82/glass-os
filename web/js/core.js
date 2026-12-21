@@ -38,8 +38,16 @@ export function icon(name) {
 }
 export const iconButton = (name, label, onclick, extra = {}) =>
   h("button", { type: "button", class: "icon", title: label, "aria-label": label, onclick, ...extra }, icon(name));
-export const button = (label, onclick, kind = "", extra = {}) =>
-  h("button", { type: "button", class: `btn ${kind}`, onclick, ...extra }, label);
+// Een knop met een trage actie toont "Bezig…" en is dan uitgeschakeld, zodat je niet twee keer klikt.
+export const button = (label, onclick, kind = "", extra = {}) => {
+  const el = h("button", { type: "button", class: `btn ${kind}`, ...extra, onclick: async (event) => {
+    if (el.disabled) return;
+    el.disabled = true;
+    el.textContent = "Bezig…";
+    try { await onclick(event); } finally { el.disabled = false; el.textContent = label; }
+  } }, label);
+  return el;
+};
 
 export class ApiError extends Error {
   constructor(message, data, status) { super(message); this.data = data; this.status = status; }
@@ -59,7 +67,10 @@ export async function api(path, body) {
 
 export function toast(message, kind = "") {
   const el = h("div", { class: `toast ${kind}` }, message);
-  document.getElementById("toasts").append(el);
+  const box = document.getElementById("toasts");
+  box.append(el);
+  // Een venster ligt boven alles; de meldingen moeten er dus ook boven, anders zie je een fout niet.
+  if (box.showPopover) { box.hidePopover(); box.showPopover(); }
   setTimeout(() => el.remove(), kind ? 7000 : 3000);
 }
 // Voer een actie uit en toon een fout in gewone taal.

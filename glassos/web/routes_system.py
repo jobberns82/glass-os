@@ -2,15 +2,15 @@
 import json
 import socket
 from .server import COOKIE, Raw, route
-from ..apps import actions, appdata, backup
+from ..apps import actions, appdata, backup, images
 from ..core import jobs, log, paths, store
 from ..core.errors import Fout
-from ..system import (auth, files, metrics, packages, selfupdate, settings, shares, users, warnings)
+from ..system import (auth, files, metrics, packages, push, selfupdate, settings, shares, users, warnings)
 
 
 @route("GET", "/api/session", public=True)
 def session(request):
-    return {"user": request.user, "version": paths.version(), "host": socket.gethostname(),
+    return {"user": request.user, "version": paths.version(), "host": socket.gethostname(), "appdata": shares.appdata_path(),
             "setup": bool(request.user) and not appdata.chosen()}
 
 
@@ -161,6 +161,39 @@ def upgrade(request):
     packages.upgrade()
 
 
+@route("GET", "/api/push")
+def push_state(request):
+    return {"key": push.vapid()[1], "devices": push.devices()}
+
+
+@route("POST", "/api/push/subscribe")
+def push_subscribe(request):
+    keys = request.body.get("keys") if isinstance(request.body.get("keys"), dict) else {}
+    push.subscribe(request.text("endpoint"), str(keys.get("p256dh", "")), str(keys.get("auth", "")))
+
+
+@route("POST", "/api/push/unsubscribe")
+def push_unsubscribe(request):
+    push.unsubscribe(request.text("endpoint"))
+
+
+@route("POST", "/api/push/test")
+def push_test(request):
+    if not push.send("glassOS", "Dit is een testmelding. Meldingen werken."):
+        raise Fout("De testmelding kwam niet aan. Zie het logboek.")
+
+
+@route("GET", "/api/images")
+def unused_images(request):
+    items = images.unused()
+    return {"items": items, "total": sum(i["size"] for i in items)}
+
+
+@route("POST", "/api/images/clean")
+def clean_images(request):
+    return images.clean()
+
+
 @route("GET", "/api/settings")
 def get_settings(request):
     return {**settings.current(), "user": request.user}
@@ -172,6 +205,8 @@ def set_settings(request):
         settings.set_hostname(request.text("hostname"))
     if "timezone" in request.body:
         settings.set_timezone(request.text("timezone"))
+    if "security_updates" in request.body:
+        packages.set_auto(request.body["security_updates"] is True)
 
 
 @route("POST", "/api/power")

@@ -40,12 +40,19 @@ export async function settings(page) {
   const appdata = h("select", { name: "appdata" }, h("option", { value: "" }, "Systeemschijf"), mounts.map((m) => h("option", { value: m }, m)));
   if (disks.appdata && !mounts.includes(disks.appdata)) appdata.append(h("option", { value: disks.appdata }, `${disks.appdata} (niet aangekoppeld)`));
   appdata.value = disks.appdata;
+  const security = h("label", { class: "check" }, h("input", { type: "checkbox", checked: data.security_updates,
+    onchange: (e) => attempt(() => api("/api/settings", { security_updates: e.currentTarget.checked }), "Opgeslagen") }),
+    "Automatisch installeren");
+  const notify = h("div", { class: "stack" });
+  drawNotify(notify);
   const card = (title, content, action) => h("div", { class: "panel glass card" }, h("h2", {}, title), content, h("div", { class: "foot" }, action));
   page.append(h("div", { class: "head" }, h("h1", {}, "Instellingen")), h("div", { class: "grid cards" },
     card("Servernaam", hostname, button("Opslaan", () => attempt(() => api("/api/settings", { hostname: hostname.value }), "Opgeslagen"))),
     card("Tijdzone", zone, button("Opslaan", () => attempt(() => api("/api/settings", { timezone: zone.value }), "Opgeslagen"))),
     card("Appdata", [appdata, h("div", { class: "small soft" }, "Wijzigen verplaatst niets. Bestaande apps blijven op hun plek.")],
       button("Opslaan", () => attempt(() => api("/api/appdata", { mount: appdata.value }), "Opgeslagen"))),
+    card("Veiligheidsupdates", [security, h("div", { class: "small soft" }, "Installeert alleen veiligheidsupdates van de distributie, zonder de server te herstarten.")], ""),
+    card("Meldingen", notify, ""),
     card("Wachtwoord", h("div", { class: "soft" }, data.user), button("Wijzigen", () => formDialog("Wachtwoord wijzigen",
       [{ name: "old", label: "Huidig wachtwoord", type: "password" }, { name: "new", label: "Nieuw wachtwoord", type: "password" }], "Wijzigen",
       async (v) => { await api("/api/password", v); toast("Wachtwoord gewijzigd"); }))),
@@ -57,6 +64,29 @@ export async function settings(page) {
         async () => { await api("/api/power", { what: "restart" }); waitForServer(); })),
       button("Afsluiten", () => confirmDialog("Server afsluiten", "De server gaat uit. Aanzetten kan alleen met de aan-knop op de server zelf.", "Afsluiten",
         async () => { await api("/api/power", { what: "shutdown" }); toast("De server wordt afgesloten"); }))])));
+}
+
+const fromBase64 = (text) => Uint8Array.from(atob(text.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+
+// Meldingen in de browser: per apparaat aan of uit.
+async function drawNotify(box) {
+  const ready = window.isSecureContext && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+  if (!ready) return box.replaceChildren(h("div", { class: "soft" }, "Meldingen werken alleen via een https-adres, niet via het IP-adres. Op een iPhone eerst de pagina aan het beginscherm toevoegen."));
+  const reg = await navigator.serviceWorker.register("/sw.js");
+  const sub = await reg.pushManager.getSubscription();
+  const again = () => drawNotify(box);
+  box.replaceChildren(h("div", { class: "soft" }, sub ? "Aan op dit apparaat" : "Uit op dit apparaat"),
+    h("div", { class: "small soft" }, "Alleen bij echte problemen, gebundeld, en niet tussen 23:00 en 07:00."),
+    h("div", { class: "foot" }, sub ? [
+      button("Testmelding", () => attempt(() => api("/api/push/test", {}), "Testmelding verstuurd")),
+      button("Uitzetten", () => attempt(async () => { await api("/api/push/unsubscribe", { endpoint: sub.endpoint }); await sub.unsubscribe(); await again(); }))
+    ] : button("Aanzetten", () => attempt(async () => {
+      if ((await Notification.requestPermission()) !== "granted") throw new Error("Meldingen zijn geweigerd in de browser");
+      const { key } = await api("/api/push");
+      const made = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: fromBase64(key) });
+      await api("/api/push/subscribe", made.toJSON());
+      await again();
+    }), "primary")));
 }
 
 // Kies een back-upbestand en zet terug wat nog niet bestaat.

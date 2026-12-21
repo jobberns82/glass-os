@@ -113,14 +113,17 @@ function editShare(data, share, done) {
     if (!path.value) return state.replaceChildren();
     try {
       const info = await api("/api/shares/inspect", { path: path.value, write: chosen("write") });
-      state.replaceChildren(h("div", { class: "note" }, info.warning || `Eigenaar: ${info.owner}`,
+      state.replaceChildren(h("div", { class: "note" }, info.warning || info.note || `Eigenaar: ${info.owner}`,
         info.warning ? h("label", { class: "check", style: "white-space:normal" }, own, "Eigenaar wijzigen naar schrijver (recursief)") : null));
     } catch (error) { state.replaceChildren(h("div", { class: "note error" }, error.message)); }
   }
   const box = dialog(share ? `Share ${share.name}` : "Nieuwe share", h("div", { class: "stack" },
     h("label", { class: "field" }, "Naam", name),
     h("div", { class: "line" }, path, iconButton("folder", "Map kiezen", () => pickFolder(path.value, (p) => { path.value = p; if (!name.value) name.value = p.split("/").pop(); check(); }))),
-    share ? null : h("button", { type: "button", class: "link small", onclick: () => { box.close(); manyShares(data, done); } }, "Meerdere mappen tegelijk"),
+    share ? null : h("div", { class: "line" },
+      h("button", { type: "button", class: "link small", onclick: () => { box.close(); manyShares(data, done); } }, "Meerdere mappen tegelijk"),
+      data.appdata && !data.shares.some((s) => s.path === data.appdata)
+        ? h("button", { type: "button", class: "link small", onclick: () => { name.value = "Appdata"; path.value = data.appdata; check(); } }, "Appdata delen") : null),
     h("div", { class: "rows" }, rows), state), [
     button("Opslaan", async () => {
       const ok = await attempt(async () => {

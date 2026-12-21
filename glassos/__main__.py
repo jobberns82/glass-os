@@ -4,6 +4,8 @@ import threading
 import time
 from .apps import actions, appdata, store as apps, updates
 from .core import jobs, log, paths
+from .disks import sleep
+from .system import push
 from .web import server
 
 CHECK_EVERY = 12 * 3600
@@ -23,6 +25,8 @@ def watch():
                     waiting.discard(name)
                     if meta.get("actief", True):
                         actions.action(name, "start")
+            sleep.keep()
+            push.tick()
             if time.time() - last_check > CHECK_EVERY and not jobs.busy("app-updates"):
                 last_check = time.time()
                 jobs.start("app-updates", "Apps controleren op updates", updates.check)

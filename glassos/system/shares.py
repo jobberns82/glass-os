@@ -3,6 +3,7 @@ import os
 import pwd
 import shutil
 from . import users
+from ..apps import appdata
 from ..core import log, paths, run, store, validate
 from ..core.errors import Fout
 
@@ -50,7 +51,10 @@ def inspect(path, writers):
         owner = str(info.st_uid)
     empty = not any(paths.p(path).iterdir())
     system_owned = info.st_uid < 1000
-    return {"owner": owner, "uid": info.st_uid, "empty": empty, "warning": (
+    if is_appdata(path):
+        return {"owner": owner, "uid": info.st_uid, "empty": empty, "warning": "",
+                "note": "Dit is de appdata. Schrijvers werken als root, zodat de apps blijven werken."}
+    return {"owner": owner, "uid": info.st_uid, "empty": empty, "note": "", "warning": (
         f"Eigenaar: {owner}. Geen schrijftoegang voor deze share."
         if writers and system_owned and not empty else "")}
 
@@ -82,12 +86,24 @@ def apply(shares):
     store.write_json(_file(), shares)
 
 
-def save(name, path, read, write, take_ownership=False, new=True):
+def appdata_path():
+    """Het pad van de appdata zoals de server het ziet, of leeg als die map er nog niet is."""
+    root = appdata.root()
+    return "/" + os.path.relpath(root, paths.ROOT) if root.is_dir() else ""
+
+
+def is_appdata(path):
+    """De appdata van de apps: daar mag de eigenaar nooit veranderen, want de containers werken als root."""
+    real = os.path.realpath(paths.p(path))
+    root = os.path.realpath(appdata.root())
+    return real == root or real.startswith(root + os.sep)
+
+
+def _entry(name, path, read, write, take_ownership, current):
+    """Controleert één share en geeft de regel terug. Wijzigt de eigenaar van een map pas hier, na alle controles."""
     name = validate.check("share", str(name).strip())
     if name.lower() in ("global", "homes", "printers", "print$"):
         raise Fout("Deze sharenaam is gereserveerd")
-    if not installed():
-        raise Fout("Samba is nog niet geïnstalleerd")
     path = check_path(path)
     write = sorted(set(write))
     read = sorted(set(read) - set(write))
@@ -95,40 +111,52 @@ def save(name, path, read, write, take_ownership=False, new=True):
         raise Fout("Kies minstens één gebruiker")
     for user in read + write:
         users.get(user)
-    current = listing()
-    if new and any(s["name"].lower() == name.lower() for s in current):
-        raise Fout("Er bestaat al een share met deze naam")
     state = inspect(path, write)
-    owner = state["owner"] if state["uid"] >= 1000 else ""
-    if state["uid"] < 1000 and write and (state["empty"] or take_ownership):
-        owner = write[0]
-        user = pwd.getpwnam(owner)
-        chown_tree(paths.p(path), user.pw_uid, user.pw_gid)
-    others = [s for s in current if s["name"].lower() != name.lower()]
-    apply(sorted(others + [{"name": name, "path": path, "read": read, "write": write, "owner": owner}],
-                 key=lambda s: s["name"].lower()))
-    log.add("share", f"{name} opgeslagen ({path})")
+    if is_appdata(path):
+        owner, claim = ("root" if write else ""), None  # schrijvers werken als root, net als de apps
+    else:
+        owner = state["owner"] if state["uid"] >= 1000 else ""
+        claim = write[0] if state["uid"] < 1000 and write and (state["empty"] or take_ownership) else None
+        owner = claim or owner
+    return {"name": name, "path": path, "read": read, "write": write, "owner": owner}, claim
+
+
+def _store(entries, current):
+    """Eén controle en één herstart van Samba voor alle shares samen."""
+    if not installed():
+        raise Fout("Samba is nog niet geïnstalleerd")
+    names = {e["name"].lower() for e, _ in entries}
+    kept = [s for s in current if s["name"].lower() not in names]
+    for entry, claim in entries:
+        if claim:
+            user = pwd.getpwnam(claim)
+            chown_tree(paths.p(entry["path"]), user.pw_uid, user.pw_gid)
+    apply(sorted(kept + [e for e, _ in entries], key=lambda s: s["name"].lower()))
+    for entry, _ in entries:
+        log.add("share", f"{entry['name']} opgeslagen ({entry['path']})")
+
+
+def save(name, path, read, write, take_ownership=False, new=True):
+    current = listing()
+    entry, claim = _entry(name, path, read, write, take_ownership, current)
+    if new and any(s["name"].lower() == entry["name"].lower() for s in current):
+        raise Fout("Er bestaat al een share met deze naam")
+    _store([(entry, claim)], current)
 
 
 def save_many(folders, read, write, take_ownership=False):
     """Meerdere mappen tegelijk delen: één share per map, met de mapnaam als sharenaam. Alles of niets."""
-    folders = [check_path(folder) for folder in folders]
     if not folders:
         raise Fout("Kies minstens één map")
-    if not read and not write:
-        raise Fout("Kies minstens één gebruiker")
-    for user in set(read) | set(write):
-        users.get(user)
-    names = [os.path.basename(folder) for folder in folders]
-    taken = {s["name"].lower() for s in listing()}
-    seen = set()
-    for name in names:
-        validate.check("share", name)
-        if name.lower() in taken or name.lower() in seen:
-            raise Fout(f"Er bestaat al een share met de naam {name}")
-        seen.add(name.lower())
-    for name, folder in zip(names, folders):
-        save(name, folder, read, write, take_ownership)
+    current = listing()
+    taken = {s["name"].lower() for s in current}
+    entries = []
+    for folder in folders:
+        entry, claim = _entry(os.path.basename(os.path.normpath(str(folder))), folder, read, write, take_ownership, current)
+        if entry["name"].lower() in taken or entry["name"].lower() in {e["name"].lower() for e, _ in entries}:
+            raise Fout(f"Er bestaat al een share met de naam {entry['name']}")
+        entries.append((entry, claim))
+    _store(entries, current)
 
 
 def chown_tree(path, uid, gid):

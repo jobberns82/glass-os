@@ -174,3 +174,21 @@ def test_eigen_volgorde(root):
     assert store.names() == ["c", "a", "b"]
     store.save("d", SIMPLE)
     assert store.names() == ["c", "a", "b", "d"]
+
+
+def test_ongebruikte_images_opruimen(root):
+    from glassos.apps import images
+    finish(actions.save("web", SIMPLE, {}, True))
+    root.fake.images = [
+        {"id": "sha256:oud", "tags": [], "size": 500},
+        {"id": "sha256:ander", "tags": [("redis", "7")], "size": 900},
+        {"id": "sha256:draait", "tags": [("redis", "6")], "size": 700},
+        {"id": "sha256:app", "tags": [("nginx", "latest")], "size": 100},
+    ]
+    root.fake.used_images = ["sha256:draait"]
+    found = images.unused()
+    # nginx staat in de compose van een geïnstalleerde app en blijft, ook zonder container
+    assert [i["id"] for i in found] == ["sha256:ander", "sha256:oud"]
+    assert images.clean() == {"removed": 2, "freed": 1400}
+    assert [i["id"] for i in root.fake.images] == ["sha256:draait", "sha256:app"]
+    assert images.unused() == []

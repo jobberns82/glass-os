@@ -3,7 +3,7 @@ from .server import route
 from ..apps import appdata, store
 from ..core import jobs
 from ..core.errors import Fout
-from ..disks import info, ops, smart, usage
+from ..disks import info, ops, sleep, smart, usage
 
 
 @route("GET", "/api/disks")
@@ -38,7 +38,13 @@ def detail(request):
     for part in disk["parts"]:
         if part["fstype"] and not part["mounts"]:
             part["suggest"] = ops.suggest_mountpoint(part["label"], part["name"])[5:]
-    return {"disk": disk, "smart": smart.read(disk["path"], 60), "users": usage.users(disk["mounts"]), "job": _job()}
+    return {"disk": disk, "smart": smart.read(disk["path"], 60), "sleep": sleep.view(disk), "users": usage.users(disk["mounts"]), "job": _job()}
+
+
+@route("POST", "/api/disks/sleep")
+def set_sleep(request):
+    minutes = request.body.get("minutes")
+    sleep.choose(request.text("device"), minutes if isinstance(minutes, int) else -1)
 
 
 @route("POST", "/api/disks/format")

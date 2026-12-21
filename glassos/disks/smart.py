@@ -18,11 +18,15 @@ def read(device, max_age=3600):
         return value
     if not installed():
         return {"beschikbaar": False}
-    result = run.run(["smartctl", "-j", "-a", device], timeout=60)
+    # -n standby: een slapende schijf wordt niet wakker gemaakt
+    result = run.run(["smartctl", "-n", "standby", "-j", "-a", device], timeout=60)
     try:
         data = json.loads(result.out)
     except ValueError:
         return {"beschikbaar": True, "ondersteund": False}
+    notes = " ".join(m.get("string", "") for m in (data.get("smartctl") or {}).get("messages") or []).upper()
+    if "STANDBY" in notes or "SLEEP" in notes:
+        return value or {"beschikbaar": True, "ondersteund": False, "slaapt": True}
     status = data.get("smart_status") or {}
     if "passed" not in status:
         value = {"beschikbaar": True, "ondersteund": False}

@@ -1,6 +1,6 @@
 """Servernaam, tijdzone en eigen wachtwoord."""
 import socket
-from . import auth, users
+from . import auth, packages, users
 from ..core import log, paths, run, store, validate
 from ..core.errors import Fout
 
@@ -12,7 +12,8 @@ def timezones():
 
 def current():
     zone = run.run(["timedatectl", "show", "-p", "Timezone", "--value"])
-    return {"hostname": socket.gethostname(), "timezone": zone.out.strip() or "UTC", "timezones": timezones()}
+    return {"hostname": socket.gethostname(), "timezone": zone.out.strip() or "UTC", "timezones": timezones(),
+            "security_updates": packages.auto_on()}
 
 
 def set_hostname(name):

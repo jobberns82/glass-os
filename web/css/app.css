@@ -89,7 +89,7 @@ dialog pre, pre.log { max-height: 55vh; overflow: auto; margin: 0; padding: 10px
 .menu button { display: flex; gap: 9px; align-items: center; padding: 6px 10px; border-radius: 8px; text-align: left; }
 .menu button:hover { background: var(--line); }
 .menu svg { width: 16px; height: 16px; }
-#toasts { position: fixed; right: 16px; bottom: 16px; display: grid; gap: 8px; z-index: 40; max-width: min(420px, 90vw); }
+#toasts { position: fixed; inset: auto 16px 16px auto; margin: 0; padding: 0; border: 0; background: none; overflow: visible; color: inherit; display: grid; gap: 8px; z-index: 40; max-width: min(420px, 90vw); }
 .toast { padding: 9px 14px; border-radius: 11px; background: var(--menu); border: 1px solid var(--edge); box-shadow: var(--shade); animation: rise .2s ease-out; }
 .toast.error { color: var(--red); }
 @keyframes rise { from { opacity: 0; transform: translateY(6px); } }

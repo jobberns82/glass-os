@@ -1,5 +1,15 @@
 # Wijzigingen
 
+## 1.8.0
+- Schijven laten slapen: bij een draaiende schijf kies je Uit of na 5 minuten tot 1 uur stilstand (hdparm, met knop om het te installeren). glassOS maakt een slapende schijf niet wakker. Niet voor systeemschijven, USB-schijven en SSD's.
+- Meldingen in de browser bij echte problemen, per apparaat aan of uit (Instellingen). Een probleem moet 5 minuten aanhouden, meldingen worden gebundeld, hooguit één per kwartier, hetzelfde probleem hooguit elke 6 uur, en tussen 23:00 en 07:00 blijft het stil. Werkt alleen via een https-adres.
+- Automatische veiligheidsupdates (Instellingen), standaard uit.
+- Shares: meerdere mappen tegelijk delen is veel sneller (Samba wordt één keer gecontroleerd en herstart, niet per map).
+- Shares: de appdata delen kan nu met één klik (Appdata delen). De eigenaar van de appdata blijft ongemoeid; schrijvers werken als root, zodat de apps blijven werken.
+- Knoppen met een trage actie tonen Bezig… en zijn dan uitgeschakeld.
+- Foutmeldingen in een venster zijn weer zichtbaar (ze verdwenen achter het venster).
+- Updates: ongebruikte Docker-images zien en opruimen. Images van geïnstalleerde apps blijven staan.
+
 ## 1.7.1
 - Automatische nachtelijke back-up en terugzetten vanaf een schijf zijn weer weg: niet veilig genoeg. Back-up maak en zet je terug met een bestand, handmatig.
 

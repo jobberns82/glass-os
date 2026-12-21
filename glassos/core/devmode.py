@@ -33,6 +33,9 @@ class Fake(run.Runner):
         self.calls = []
         self.fail = {}
         self.containers = {}
+        self.images = []
+        self.drive_state = "active/idle"
+        self.used_images = []
 
     def _part(self, path):
         for d in self.disks:
@@ -78,11 +81,25 @@ class Fake(run.Runner):
         if name == "smartctl":
             return run.Result(0, json.dumps({"smart_status": {"passed": True}, "temperature": {"current": 34},
                                              "power_on_time": {"hours": 12043}}))
+        if name == "hdparm" and args[1] == "-C":
+            return run.Result(0, f"{args[2]}:\n drive state is:  {self.drive_state}\n")
         if name == "docker":
             return self.docker(args)
         return run.Result(0, "")
 
     def docker(self, args):
+        if args[1:3] == ["image", "ls"]:
+            return run.Result(0, "\n".join(json.dumps({"ID": i["id"], "Repository": r, "Tag": t})
+                                            for i in self.images for r, t in i["tags"] or [("<none>", "<none>")]))
+        if args[1:3] == ["image", "inspect"]:
+            return run.Result(0, str(next((i["size"] for i in self.images if i["id"] == args[-1]), 0)))
+        if args[1:3] == ["image", "rm"]:
+            self.images = [i for i in self.images if args[3] != i["id"] and args[3] not in [f"{r}:{t}" for r, t in i["tags"]]]
+            return run.Result(0, "")
+        if args[1] == "ps" and "-aq" in args:
+            return run.Result(0, "\n".join(self.used_images))
+        if args[1] == "inspect" and args[2:4] == ["-f", "{{.Image}}"]:
+            return run.Result(0, "\n".join(self.used_images))
         if args[1] == "ps":
             lines = [json.dumps({"Names": f"{app}-{s}-1", "State": "running", "Status": "Up 2 minutes", "Image": s,
                                  "Labels": f"com.docker.compose.project={app},com.docker.compose.service={s}"})

@@ -214,3 +214,91 @@ def test_meerdere_mappen_tegelijk_delen(root, monkeypatch):
     assert {s["name"] for s in shares.listing()} == {"Media", "Films"}
     with pytest.raises(Fout):
         shares.save_many(["/mnt/Nieuw"], [], [])
+
+
+def test_automatische_veiligheidsupdates(root):
+    from glassos.system import packages, settings
+    assert settings.current()["security_updates"] is False
+    packages.set_auto(True)
+    text = (root.path / "etc/apt/apt.conf.d/20auto-upgrades").read_text()
+    assert 'Unattended-Upgrade "1"' in text and settings.current()["security_updates"] is True
+    packages.set_auto(False)
+    assert 'Unattended-Upgrade "0"' in (root.path / "etc/apt/apt.conf.d/20auto-upgrades").read_text()
+    assert settings.current()["security_updates"] is False
+
+
+def test_meldingen_versleuteling_volgens_rfc_8291(root):
+    from glassos.system import push
+    from cryptography.hazmat.primitives.asymmetric import ec
+    private = ec.derive_private_key(int.from_bytes(push.unb64("yfWPiYE-n46HLnH0KqZOF1fJJU3MYrct3AELtAQ-oRw"), "big"), ec.SECP256R1())
+    body = push.encrypt(b"When I grow up, I want to be a watermelon",
+                        "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4",
+                        "BTBZMqHH6r4Tts7J_aSIgg", private, push.unb64("DGv6ra1nlYgDCS1FRnbzlw"))
+    assert push.b64(body) == ("DGv6ra1nlYgDCS1FRnbzlwAAEABBBP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A_yl95bQpu6cVPTpK4Mqgkf1CXztLVBSt2Ks3oZwbuwXPXLWyouBWLVWGNWQexSgSxsj_Qulcy4a-fN")
+
+
+def test_meldingen_regels_tegen_een_stortvloed(root):
+    from glassos.system import push
+    push._seen.clear()
+    push._state.update(last=0, check=0)
+    t, day, night = 1_000_000, 12, 2
+    assert push.pending(["Schijf vol"], t, day, {}) == []                   # eerst moet het 5 minuten duren
+    assert push.pending(["Schijf vol"], t + 301, night, {}) == []           # 's nachts niets
+    assert push.pending(["Schijf vol"], t + 302, day, {}) == ["Schijf vol"]
+    push._state["last"] = t + 302
+    assert push.pending(["Schijf vol", "App gestopt"], t + 400, day, {}) == []   # hooguit één per kwartier
+    later = t + 302 + 900
+    assert push.pending(["Schijf vol", "App gestopt"], later, day, {"Schijf vol": t + 302}) == ["App gestopt"]
+    assert push.pending([], later + 10, day, {}) == [] and push._seen == {}  # opgelost: vergeten
+
+
+def test_meldingen_alleen_naar_pushdiensten(root):
+    from glassos.system import push
+    for bad in ("http://fcm.googleapis.com/x", "https://127.0.0.1/x", "https://evil.example/x", "https://googleapis.com.evil.example/x"):
+        with pytest.raises(Fout, match="pushdienst"):
+            push.subscribe(bad, "x", "y")
+    with pytest.raises(Fout, match="Ongeldige koppeling"):
+        push.subscribe("https://fcm.googleapis.com/fcm/send/abc", "kort", "kort")
+    ok = push.b64(b"\x04" + bytes(64)), push.b64(bytes(16))
+    push.subscribe("https://fcm.googleapis.com/fcm/send/abc", *ok)
+    assert push.devices() == 1
+    mode = oct((root.path / "var/lib/glassos/push.json").stat().st_mode & 0o777)
+    assert mode == "0o600"  # privésleutel en apparaten alleen voor root
+    push.unsubscribe("https://fcm.googleapis.com/fcm/send/abc")
+    assert push.devices() == 0
+
+
+def test_appdata_delen_zonder_eigenaar_te_wijzigen(root, monkeypatch):
+    from glassos.apps import appdata
+    folder = appdata.root()
+    (folder / "app").mkdir(parents=True)
+    (folder / "app" / "config").write_text("x")
+    changed = []
+    monkeypatch.setattr(shares, "chown_tree", lambda *a: changed.append(a))
+    info = shares.inspect(str(folder).replace(str(root.path), ""), ["job"])
+    assert info["warning"] == "" and "appdata" in info["note"]
+    shares.save("Appdata", str(folder).replace(str(root.path), ""), [], ["job"], take_ownership=True)
+    assert not changed  # de containers werken als root: de eigenaar blijft
+    assert "force user = root" in (root.path / "etc/samba/glassos.conf").read_text()
+
+
+def test_meerdere_shares_met_een_samba_herstart(root, monkeypatch):
+    for name in ("A", "B", "C"):
+        (root.path / "mnt" / name).mkdir(parents=True)
+    monkeypatch.setattr(shares, "chown_tree", lambda *a: None)
+    monkeypatch.setattr(shares.pwd, "getpwnam", lambda n: type("U", (), {"pw_uid": 1000, "pw_gid": 1000}))
+    calls = []
+    real = shares.apply
+    monkeypatch.setattr(shares, "apply", lambda s: (calls.append(len(s)), real(s)))
+    shares.save_many(["/mnt/A", "/mnt/B", "/mnt/C"], [], ["job"])
+    assert calls == [3]
+    with pytest.raises(Fout, match="bestaat al"):
+        shares.save_many(["/mnt/A"], [], ["job"])
+    assert [s["name"] for s in shares.listing()] == ["A", "B", "C"]
+
+
+def test_appdata_pad_voor_het_deelvenster(root):
+    from glassos.apps import appdata
+    assert shares.appdata_path() == ""
+    appdata.root().mkdir(parents=True)
+    assert shares.appdata_path() == "/srv/glassos/appdata"

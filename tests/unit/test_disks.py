@@ -1,7 +1,7 @@
 """Schijfbewerkingen met nagebootste uitvoer."""
 import pytest
 from conftest import finish
-from glassos.core import jobs
+from glassos.core import jobs, run
 from glassos.core.errors import Fout
 from glassos.disks import fstab, ops
 
@@ -151,3 +151,47 @@ def test_naam_van_afwezige_schijf_blijft_gereserveerd(root):
         run_job(lambda j: ops.mount(j, "/dev/sdb1", "Films"))
     run_job(lambda j: ops.format_disk(j, "/dev/sdc", "ABCD", False, [{"label": "Films", "gb": 0}]))
     assert "UUID=new-sdc1 /mnt/Films\\0402 ext4" in fstab.read()
+
+
+def test_schijf_laten_slapen(root):
+    from glassos.disks import info, sleep
+    media = info.disk("/dev/sdb")
+    assert sleep.view(info.disk("/dev/sda")) == {"mogelijk": False}  # systeemschijf
+    assert sleep.view(media)["mogelijk"] and sleep.view(media)["minuten"] == 0
+    with pytest.raises(Fout, match="vaste tijden"):
+        sleep.choose("/dev/sdb", 7)
+    with pytest.raises(Fout, match="niet worden laten slapen"):
+        sleep.choose("/dev/sda", 10)
+    sleep.choose("/dev/sdb", 10)
+    assert ["hdparm", "-S", "120", "/dev/sdb"] in root.fake.calls
+    assert sleep.view(media)["minuten"] == 10
+    assert [sleep.code(m) for m in (5, 20, 30, 60, 0)] == [60, 240, 241, 242, 0]
+    # na een herstart terugzetten, maar een slapende schijf niet wakker maken
+    sleep._applied.clear()
+    root.fake.calls.clear()
+    root.fake.drive_state = "standby"
+    sleep.keep()
+    assert not any(c[:2] == ["hdparm", "-S"] for c in root.fake.calls)
+    root.fake.drive_state = "active/idle"
+    sleep.keep()
+    assert ["hdparm", "-S", "120", "/dev/sdb"] in root.fake.calls
+    root.fake.calls.clear()
+    sleep.keep()  # al ingesteld: niets opnieuw
+    assert not any(c[:2] == ["hdparm", "-S"] for c in root.fake.calls)
+
+
+def test_smart_maakt_slapende_schijf_niet_wakker(root):
+    import json as _json
+    from glassos.disks import smart
+    smart._cache.clear()
+    seen = []
+
+    def fake_run(args, **kw):
+        seen.append(args)
+        return run.Result(2, _json.dumps({"smartctl": {"messages": [{"string": "Device is in STANDBY mode, exit(2)"}]}}))
+
+    original = root.fake.run
+    root.fake.run = lambda args, **kw: fake_run(args) if args[0] == "smartctl" else original(args, **kw)
+    state = smart.read("/dev/sdb", 0)
+    assert "-n" in seen[0] and "standby" in seen[0]
+    assert state["slaapt"] is True and not state["ondersteund"]
