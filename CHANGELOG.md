@@ -1,5 +1,8 @@
 # Wijzigingen
 
+## 1.9.0
+- Nieuwe indeling: tabbladen bovenin in plaats van een zijbalk, zoals bij de andere apps. Dashboard, Apps, Schijven, Gebruikers, Shares, Bestanden en Updates staan als tabblad; Instellingen, Taakbeheer, Terminal, Logboek en Uitloggen staan achter het tandwiel. Op een smal scherm staat alles achter dat tandwiel.
+
 ## 1.8.7
 - Verouderde toelichting in de code over de automatische back-up verwijderd. Geen zichtbare wijzigingen.
 
