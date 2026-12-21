@@ -15,7 +15,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install pyyaml pytest playwright
+      - run: pip install pyyaml cryptography pytest playwright
       - run: playwright install --with-deps chromium firefox webkit
       - run: docker compose version
       - run: pytest -q
