@@ -72,8 +72,13 @@ const fromBase64 = (text) => Uint8Array.from(atob(text.replace(/-/g, "+").replac
 async function drawNotify(box) {
   const ready = window.isSecureContext && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
   if (!ready) return box.replaceChildren(h("div", { class: "soft" }, "Meldingen werken alleen via een https-adres, niet via het IP-adres. Op een iPhone eerst de pagina aan het beginscherm toevoegen."));
-  const reg = await navigator.serviceWorker.register("/sw.js");
-  const sub = await reg.pushManager.getSubscription();
+  let reg, sub;
+  try {
+    reg = await navigator.serviceWorker.register("/sw.js");
+    sub = await reg.pushManager.getSubscription();
+  } catch (error) {
+    return box.replaceChildren(h("div", { class: "soft" }, "Deze browser ondersteunt geen meldingen."));
+  }
   const again = () => drawNotify(box);
   box.replaceChildren(h("div", { class: "soft" }, sub ? "Aan op dit apparaat" : "Uit op dit apparaat"),
     h("div", { class: "small soft" }, "Alleen bij echte problemen, gebundeld, en niet tussen 23:00 en 07:00."),
