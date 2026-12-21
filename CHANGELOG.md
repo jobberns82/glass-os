@@ -1,5 +1,8 @@
 # Wijzigingen
 
+## 1.8.1
+- Images opruimen: de lijst toonde ook tussenlagen van andere images, die Docker niet los wil verwijderen, waardoor opruimen niets leek te doen. Nu alleen echt losse images; weigert Docker er toch een, dan staat de reden in de melding en in het logboek.
+
 ## 1.8.0
 - Schijven laten slapen: bij een draaiende schijf kies je Uit of na 5 minuten tot 1 uur stilstand (hdparm, met knop om het te installeren). glassOS maakt een slapende schijf niet wakker. Niet voor systeemschijven, USB-schijven en SSD's.
 - Meldingen in de browser bij echte problemen, per apparaat aan of uit (Instellingen). Een probleem moet 5 minuten aanhouden, meldingen worden gebundeld, hooguit één per kwartier, hetzelfde probleem hooguit elke 6 uur, en tussen 23:00 en 07:00 blijft het stil. Werkt alleen via een https-adres.

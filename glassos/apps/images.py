@@ -35,7 +35,7 @@ def _short(ref):
 
 def unused():
     """Ongebruikte images: [{id, tags, size}], grootste eerst."""
-    listing = run.run(["docker", "image", "ls", "-a", "--no-trunc", "--format", "{{json .}}"], timeout=60)
+    listing = run.run(["docker", "image", "ls", "--no-trunc", "--format", "{{json .}}"], timeout=60)
     if not listing.ok:
         raise Fout("Docker gaf geen overzicht van de images")
     used, wanted = _used_ids(), {_short(r) for r in _wanted_refs()}
@@ -59,12 +59,18 @@ def unused():
 
 
 def clean():
-    """Verwijdert wat nu ongebruikt is. Docker weigert zelf alles wat toch in gebruik blijkt."""
-    removed, freed = 0, 0
+    """Verwijdert wat nu ongebruikt is. Docker weigert zelf alles wat toch in gebruik blijkt; die reden komt terug."""
+    removed, freed, failed = 0, 0, []
     for item in unused():
         refs = item["tags"] or [item["id"]]
-        if all(run.run(["docker", "image", "rm", ref], timeout=120).ok for ref in refs):
+        results = [(ref, run.run(["docker", "image", "rm", ref], timeout=120)) for ref in refs]
+        if all(r.ok for _, r in results):
             removed += 1
             freed += item["size"]
-    log.add("apps", f"{removed} ongebruikte images verwijderd")
-    return {"removed": removed, "freed": freed}
+        else:
+            ref, bad = next((ref, r) for ref, r in results if not r.ok)
+            failed.append(f"{ref}: {(bad.err or bad.out).strip().splitlines()[-1] if (bad.err or bad.out).strip() else 'Docker weigerde'}")
+    log.add("apps", f"{removed} ongebruikte images verwijderd" + (f", {len(failed)} geweigerd" if failed else ""))
+    for line in failed:
+        log.error("apps", f"Image niet verwijderd, {line}")
+    return {"removed": removed, "freed": freed, "failed": failed}

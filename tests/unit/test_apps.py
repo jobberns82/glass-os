@@ -189,6 +189,15 @@ def test_ongebruikte_images_opruimen(root):
     found = images.unused()
     # nginx staat in de compose van een geïnstalleerde app en blijft, ook zonder container
     assert [i["id"] for i in found] == ["sha256:ander", "sha256:oud"]
-    assert images.clean() == {"removed": 2, "freed": 1400}
+    assert images.clean() == {"removed": 2, "freed": 1400, "failed": []}
     assert [i["id"] for i in root.fake.images] == ["sha256:draait", "sha256:app"]
     assert images.unused() == []
+
+
+def test_opruimen_meldt_wat_docker_weigert(root):
+    from glassos.apps import images
+    root.fake.images = [{"id": "sha256:laag", "tags": [], "size": 300}, {"id": "sha256:los", "tags": [("redis", "7")], "size": 200}]
+    root.fake.rm_fails = {"sha256:laag"}
+    result = images.clean()
+    assert result["removed"] == 1 and result["freed"] == 200
+    assert len(result["failed"]) == 1 and "dependent child images" in result["failed"][0]

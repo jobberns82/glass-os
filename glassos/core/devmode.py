@@ -94,6 +94,8 @@ class Fake(run.Runner):
         if args[1:3] == ["image", "inspect"]:
             return run.Result(0, str(next((i["size"] for i in self.images if i["id"] == args[-1]), 0)))
         if args[1:3] == ["image", "rm"]:
+            if args[3] in getattr(self, "rm_fails", ()):
+                return run.Result(1, "", "Error response from daemon: conflict: image has dependent child images")
             self.images = [i for i in self.images if args[3] != i["id"] and args[3] not in [f"{r}:{t}" for r, t in i["tags"]]]
             return run.Result(0, "")
         if args[1] == "ps" and "-aq" in args:

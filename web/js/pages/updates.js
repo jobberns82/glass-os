@@ -68,7 +68,11 @@ export default async function updates(page) {
       h("div", { class: "row" }, h("span", { class: "grow" }, items.length ? `${items.length} ongebruikt · ${bytes(total)}` : "Niets om op te ruimen"),
         items.length ? button("Opruimen", () => confirmDialog("Ongebruikte images verwijderen",
           `${items.length} images (${bytes(total)}) die geen enkele app gebruikt. Wat een app nodig heeft, blijft staan.`, "Verwijderen",
-          async () => { const r = await api("/api/images/clean", {}); toast(`${bytes(r.freed)} vrijgemaakt`); await drawImages(); })) : null),
+          async () => {
+            const r = await api("/api/images/clean", {});
+            toast(r.failed.length ? `${r.removed} verwijderd, ${r.failed.length} geweigerd door Docker: ${r.failed[0]}` : `${r.removed} images verwijderd, ${bytes(r.freed)} vrijgemaakt`, r.failed.length ? "error" : "");
+            await drawImages();
+          })) : null),
       items.map((i) => h("div", { class: "row small" }, h("span", { class: "grow cut" }, i.tags.join(", ") || i.id.replace("sha256:", "").slice(0, 12)),
         h("span", { class: "soft" }, bytes(i.size))))));
   }
