@@ -215,28 +215,15 @@ def test_tegels_slepen(page):
 def test_mobiel_menu(page):
     page.set_viewport_size({"width": 390, "height": 760})
     sign_in(page)
-    page.wait_for_selector(".top .gear")
-    assert not page.locator(".topnav").is_visible() and not page.locator(".more a[data-id=apps]").is_visible()
-    page.click(".top .gear")
-    assert page.locator(".more a[data-id=apps]").is_visible()
-    page.click(".more a[data-id=apps]")
+    page.wait_for_selector(".side .burger")
+    assert not page.locator(".side a[data-id=apps]").is_visible()
+    page.click(".side .burger")
+    assert page.locator(".side a[data-id=apps]").is_visible()
+    page.click(".side a[data-id=apps]")
     page.wait_for_selector("h1:has-text('Apps')")
-    assert not page.locator(".more a[data-id=apps]").is_visible()
+    assert not page.locator(".side a[data-id=apps]").is_visible()
     page.set_viewport_size({"width": 1300, "height": 800})
-    assert page.locator(".topnav a[data-id=apps]").is_visible() and not page.locator(".more a[data-id=apps]").is_visible()
-
-
-def test_tabbladen_en_tandwielmenu(page):
-    sign_in(page)
-    page.click(".topnav a[data-id=schijven]")
-    page.wait_for_selector("h1:has-text('Schijven')")
-    assert "active" in page.locator(".topnav a[data-id=schijven]").get_attribute("class")
-    page.click(".top .gear")
-    page.click(".more a[data-id=logboek]")
-    page.wait_for_selector("h1:has-text('Logboek')")
-    assert "active" in page.locator(".top .gear").get_attribute("class")
-    assert not page.locator(".more").is_visible()  # het menu sluit na een keuze
-
+    assert page.locator(".side a[data-id=apps]").is_visible() and not page.locator(".side .burger").is_visible()
 
 
 def test_meerdere_mappen_delen(page):
@@ -303,4 +290,3 @@ def test_fout_in_venster_is_zichtbaar(page):
     # De rest van de pagina is tijdens een venster inert; de melding moet dus zelf bovenaan de laag staan.
     assert page.evaluate("document.getElementById('toasts').matches(':popover-open')")
     assert toast.is_visible()
-

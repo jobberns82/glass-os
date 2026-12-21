@@ -1,4 +1,4 @@
-// Schil: inloggen, bovenbalk met tabbladen, meldingen en routes.
+// Schil: inloggen, zijbalk, meldingen en routes.
 import { h, icon, api, attempt, button, iconButton, themeSwitch, every, dialog } from "./core.js";
 import dashboard from "./pages/dashboard.js";
 import apps from "./pages/apps.js";
@@ -47,30 +47,22 @@ async function alerts(box) {
   box.replaceChildren(...banners);
 }
 
-// Vaste tabbladen bovenin; de rest staat achter het tandwiel.
-const TABS = ["dashboard", "apps", "schijven", "gebruikers", "shares", "bestanden", "updates"];
-
 function shell() {
   const main = h("main");
   const banners = h("div", { class: "banners" });
   const view = h("div");
   main.append(banners, view);
-  const link = (id, symbol, label, cls = "") => h("a", { href: `#/${id}`, "data-id": id, class: cls }, symbol ? icon(symbol) : null, h("span", {}, label));
-  const tabs = NAV.filter((n) => TABS.includes(n[0])).map(([id, , label]) => link(id, null, label));
-  const extra = NAV.filter((n) => !TABS.includes(n[0])).map(([id, symbol, label]) => link(id, symbol, label));
-  // Op een smal scherm staan alle onderdelen in het menu achter de menuknop.
-  const narrow = NAV.filter((n) => TABS.includes(n[0])).map(([id, symbol, label]) => link(id, symbol, label, "narrow-only"));
-  const toggle = (open) => { more.classList.toggle("open", open); gear.setAttribute("aria-expanded", String(open)); };
-  const gear = h("button", { type: "button", class: "icon gear", title: "Menu", "aria-label": "Menu", "aria-expanded": "false",
-    onclick: (event) => { event.stopPropagation(); toggle(!more.classList.contains("open")); } }, icon("gear"));
-  const more = h("nav", { class: "more glass" }, narrow, extra,
-    h("button", { type: "button", class: "out", title: "Uitloggen", onclick: async () => { await attempt(() => api("/api/logout", {})); start(); } }, icon("logout"), h("span", {}, "Uitloggen")));
-  document.addEventListener("click", (event) => { if (!more.contains(event.target)) toggle(false); });
-  const top = h("header", { class: "top" },
-    h("div", { class: "brand" }, h("img", { src: "logo.svg", alt: "" }), h("span", { class: "word" }, h("span", { class: "thin" }, "glass"), "OS")),
-    h("nav", { class: "topnav" }, tabs),
-    h("div", { class: "right" }, themeSwitch(), gear), more);
-  root.replaceChildren(h("div", { class: "shell" }, top, main));
+  const links = NAV.map(([id, symbol, label]) => h("a", { href: `#/${id}`, title: label, "data-id": id }, icon(symbol), h("span", {}, label)));
+  // Op een smal scherm klapt het menu achter de menuknop.
+  const toggle = (open) => { side.classList.toggle("open", open); burger.setAttribute("aria-expanded", String(open)); };
+  const burger = h("button", { type: "button", class: "icon burger", title: "Menu", "aria-label": "Menu", "aria-expanded": "false",
+    onclick: () => toggle(!side.classList.contains("open")) }, icon("menu"));
+  const side = h("nav", { class: "side glass" },
+    h("div", { class: "brand" }, h("img", { src: "logo.svg", alt: "" }), h("span", { class: "word" }, h("span", { class: "thin" }, "glass"), "OS")), burger,
+    h("div", { class: "items" }, links,
+      h("div", { class: "foot" }, themeSwitch(),
+        h("button", { type: "button", class: "out", title: "Uitloggen", onclick: async () => { await attempt(() => api("/api/logout", {})); start(); } }, icon("logout"), h("span", {}, "Uitloggen")))));
+  root.replaceChildren(h("div", { class: "shell" }, side, main));
   const route = () => {
     const [id = "dashboard", ...rest] = location.hash.replace(/^#\//, "").split("/");
     document.querySelectorAll("dialog, .menu").forEach((d) => d.remove());
@@ -78,9 +70,7 @@ function shell() {
     const page = h("section");
     view.replaceChildren(page);
     const known = id === "app" ? editor : NAV.find((n) => n[0] === id)?.[3] || dashboard;
-    const current = id === "app" ? "apps" : id || "dashboard";
-    top.querySelectorAll("[data-id]").forEach((a) => a.classList.toggle("active", a.dataset.id === current));
-    gear.classList.toggle("active", extra.some((a) => a.dataset.id === current));
+    links.forEach((a) => a.classList.toggle("active", a.dataset.id === (id === "app" ? "apps" : id || "dashboard")));
     attempt(() => known(page, rest.map(decodeURIComponent), session));
   };
   window.onhashchange = route;
