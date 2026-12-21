@@ -3,9 +3,9 @@
 ## Indeling
 - `glassos/core/`    paden, opslag, commando's uitvoeren, logboek, taken, validatie
 - `glassos/compose/` compose lezen en ter plekke wijzigen
-- `glassos/apps/`    apps beheren, rechten, app-updates
-- `glassos/disks/`   schijven, fstab, SMART
-- `glassos/system/`  login, gebruikers, shares, updates, metingen, terminal, bestanden
+- `glassos/apps/`    apps beheren, rechten, app-updates, back-upbestand, ongebruikte images
+- `glassos/disks/`   schijven, fstab, SMART, slaapstand (hdparm)
+- `glassos/system/`  login, gebruikers, shares, updates, veiligheidsupdates, meldingen (web push), metingen, terminal, bestanden
 - `glassos/web/`     HTTP-server en de routes per onderdeel
 - `web/`             interface (HTML, CSS, JavaScript, xterm.js)
 - `tests/`           automatische tests (unit en browser)
@@ -17,6 +17,7 @@
 | Programma | `/usr/lib/glassos` |
 | Instellingen | `/etc/glassos/config.json` |
 | Apps (compose, logo), logboek, pakketten | `/var/lib/glassos` |
+| Meldingen (sleutel en apparaten, alleen root) | `/var/lib/glassos/push.json` |
 | Appdata op de systeemschijf | `/srv/glassos/appdata` |
 | Appdata op een schijf | `<aankoppelpunt>/appdata` |
 

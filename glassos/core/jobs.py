@@ -1,6 +1,5 @@
 """Achtergrondtaken. Per sleutel (bijvoorbeeld een app) één tegelijk."""
 import threading
-import time
 from . import log
 from .errors import Fout
 
@@ -15,7 +14,6 @@ class Job:
         self.error = ""
         self.lines = []
         self.notes = []
-        self.started = time.time()
 
     def line(self, text):
         self.lines.append(text)

@@ -16,7 +16,7 @@ def _service(text, name):
     return root, found
 
 
-def _set_key(text, node, key, value, create_in=True):
+def _set_key(text, node, key, value):
     """Zet node[key] = value in een mapping; voegt de regel toe als die ontbreekt."""
     current = y.get(node, key)
     if current is not None:
@@ -31,7 +31,7 @@ def _set_key(text, node, key, value, create_in=True):
 
 
 def set_field(text, service, section, value, index=None, part=None):
-    root, (key_node, node) = _service(text, service)
+    root, (_, node) = _service(text, service)
     value = str(value)
     if section in ("image", "restart"):
         if not isinstance(node, y.Map):
@@ -120,7 +120,7 @@ def _indent_step(text, root):
 def add_row(text, service, section, row):
     if section not in SECTIONS:
         raise Fout("Onbekend veld")
-    root, (key_node, node) = _service(text, service)
+    root, (_, node) = _service(text, service)
     if not isinstance(node, y.Map):
         raise Fout("Deze service is leeg; vul eerst een image in")
     found = y.entry(node, section)

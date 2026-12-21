@@ -1,5 +1,8 @@
 # Wijzigingen
 
+## 1.8.6
+- Opschoning: ongebruikte variabelen en een ongebruikt veld weggehaald, architectuurbeschrijving bijgewerkt. Geen zichtbare wijzigingen.
+
 ## 1.8.5
 - Gebruikers: accounts van programma's (zoals wsdd2 en libvirt-qemu) staan niet meer in de lijst. Alleen echte gebruikers worden getoond.
 
