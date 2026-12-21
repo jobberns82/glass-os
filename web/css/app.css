@@ -74,6 +74,7 @@ main { padding: 16px 22px 40px; min-width: 0; max-width: 1500px; width: 100%; ma
 .banner.warn b { color: var(--red); font-weight: 600; }
 .note { padding: 8px 12px; border-radius: 10px; background: var(--line); margin-bottom: 8px; }
 .note.error { color: var(--red); }
+.small.error { color: var(--red); }
 
 .segment { display: inline-flex; padding: 2px; border-radius: 20px; background: var(--line); }
 .segment button { padding: 3px 9px; border-radius: 16px; font-size: 12px; display: inline-grid; place-items: center; min-height: 22px; }

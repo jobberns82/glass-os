@@ -137,7 +137,11 @@ def updates(request):
         own = {"current": paths.version(), "new": None, "older": [],
                "previous": store.config().get("vorige_versie"), "problem": str(error)}
     job = jobs.get("apt")
-    apps = [{k: a[k] for k in ("name", "title", "logo", "versie")} for a in actions.overview() if a["update"]]
+    apps = []
+    for a in actions.overview():
+        if a["update"]:
+            work = jobs.get(f"app:{a['name']}")
+            apps.append({**{k: a[k] for k in ("name", "title", "logo", "versie")}, "job": work.view() if work else None})
     return {"glassos": own, "system": packages.upgradable(), "apps": apps, "job": job.view() if job else None}
 
 

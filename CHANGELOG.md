@@ -1,5 +1,8 @@
 # Wijzigingen
 
+## 1.8.3
+- Updates: bij Alles bijwerken zie je nu per app "Bezig met bijwerken…", en een mislukte update wordt gemeld. De knop blijft uitgeschakeld zolang er een app wordt bijgewerkt.
+
 ## 1.8.2
 - Ongebruikte Docker-images opruimen staat nu onder Instellingen, niet meer op de pagina Updates.
 
