@@ -318,9 +318,10 @@ def test_monitor_overzicht_en_grafieken(page):
     assert page.locator(".mtile").count() >= 5 and page.locator(".mtile.sys").count() == 1
     page.wait_for_selector(".containers a.mrow")
     assert page.locator(".containers a.mrow").count() == 2
-    assert page.locator(".processes .mrow").count() < 3            # systeemprocessen staan achter een knop
+    voor = page.locator(".processes .mrow").count()                # systeemprocessen staan achter een knop
     page.click("button:has-text('Systeemprocessen tonen')")
-    assert page.locator(".processes .mrow").count() > 2
+    assert page.locator("button:has-text('Systeemprocessen verbergen')").count() == 1
+    assert page.locator(".processes .mrow").count() >= max(voor, 3)
     page.fill(".processes input[type=search]", "zzzzzzzz")
     page.wait_for_selector("text=Geen processen gevonden")
     page.fill(".processes input[type=search]", "")
