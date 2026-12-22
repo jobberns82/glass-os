@@ -1,7 +1,7 @@
 # Wijzigingen
 
-## 1.12.1
-- Monitor: het deel met de processen heet nu Taakbeheer.
+## 1.13.0
+- Taakbeheer staat op een eigen pagina, te openen met de knop op de Monitor. Alle processen staan erin, ook die van het systeem en van containers, zodat een grootverbruiker altijd zichtbaar is.
 - Telefoon: namen in lijsten worden niet meer groter weergegeven als de telefoon gedraaid is.
 
 ## 1.12.0

@@ -93,7 +93,6 @@ svg.spark { width: 100%; height: 40px; display: block; }
 .mlist { padding-bottom: 6px; }
 .mbar { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
 .mbar h2 { margin: 0; }
-.mbar input { width: 200px; }
 .mlist .mrow { display: grid; align-items: center; gap: 10px; min-height: 30px; padding: 2px 0; }
 .containers .mrow { grid-template-columns: 10px minmax(120px, 1.8fr) repeat(5, minmax(68px, 1fr)); }
 .processes .mrow { grid-template-columns: minmax(120px, 1.6fr) minmax(70px, .8fr) 76px 84px 60px 30px; }
@@ -138,11 +137,8 @@ h2.section { margin: 18px 0 8px; font-size: 13px; color: var(--soft); }
   .sm-hide { display: none !important; }
   .containers .mrow { grid-template-columns: 10px minmax(0, 1fr) 70px 80px; }
   .processes .mrow { grid-template-columns: minmax(0, 1fr) 70px 80px 30px; }
-  .mbar input { width: 130px; }
   .statusbox { flex-basis: 100%; order: 3; }
 }
 
-.mbar .btn { padding: 4px 12px; font-size: 13px; }
-.mbar h2 { white-space: nowrap; }
-.mbar > .grow { flex: 1; }
-@media (max-width: 640px) { .mbar { flex-wrap: wrap; } .mbar input[type=search] { flex: 1 0 100%; width: 100%; max-width: none; } }
+.head input[type=search] { width: 200px; }
+@media (max-width: 640px) { .head input[type=search] { width: 130px; } }

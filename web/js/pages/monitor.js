@@ -11,7 +11,6 @@ const PLAIN = ["Composite", "temp1", "edge", "Package id 0", "Tctl"];
 const sensorName = (t) => { const chip = CHIP[t.chip] || t.chip; return PLAIN.includes(t.label) ? chip : `${chip} ${t.label}`; };
 const span = (cls, ...content) => h("span", { class: cls }, ...content);
 let chosen = "5m";
-let showSystem = false;
 
 // --- Overzicht ---
 
@@ -67,7 +66,7 @@ function sorter(state, redraw, columns) {
 }
 const order = (list, state) => list.slice().sort((a, b) => {
   const x = a[state.key], y = b[state.key];
-  return (typeof x === "string" ? x.localeCompare(y) : x - y) * state.dir || a.name.localeCompare(b.name);
+  return (typeof x === "string" ? x.localeCompare(y) : x - y) * state.dir || b.mem - a.mem || a.name.localeCompare(b.name);  // gelijk: meeste geheugen eerst
 });
 
 function stateOf(c) {
@@ -88,6 +87,8 @@ function system(now) {
   return rows.filter((row) => row[1]).map(([label, value, full]) => h("div", {}, h("dt", {}, label), h("dd", { class: "cut", title: full || value }, value)));
 }
 
+const backLink = () => h("a", { class: "icon", href: "#/monitor", title: "Terug", "aria-label": "Terug" }, icon("back"));
+
 function overview(page) {
   const status = h("button", { type: "button", class: "status" });
   const statusList = h("div", { class: "panel glass rows", hidden: true });
@@ -95,8 +96,7 @@ function overview(page) {
   const systemBox = h("dl", { class: "panel glass strip" });
   const tilesBox = h("div", { class: "mtiles" });
   const containersBox = h("div", { class: "panel glass mlist containers" });
-  const processBox = h("div", { class: "panel glass mlist processes" });
-  page.append(h("div", { class: "head" }, h("h1", {}, "Monitor"), h("div", { class: "grow statusbox" }, status)), statusList, systemBox, tilesBox, containersBox, processBox);
+  page.append(h("div", { class: "head" }, h("h1", {}, "Monitor"), h("div", { class: "grow statusbox" }, status), h("a", { class: "btn", href: "#/monitor/taken" }, "Taakbeheer")), statusList, systemBox, tilesBox, containersBox);
 
   // Containers
   let containers = [], docker = true;
@@ -118,28 +118,6 @@ function overview(page) {
     if (!containers.length) cBody.replaceChildren(h("div", { class: "soft empty-note" }, docker ? "Er zijn geen containers" : "Docker antwoordt niet"));
   }
 
-  // Taakbeheer
-  let processes = [];
-  const pState = { key: "cpu", dir: -1 };
-  const systemButton = h("button", { type: "button", class: "btn", onclick: () => { showSystem = !showSystem; drawProcesses(); } });
-  const filter = h("input", { type: "search", placeholder: "Zoeken", "aria-label": "Processen zoeken", oninput: () => drawProcesses() });
-  const pBody = h("div");
-  const pTitle = h("h2", {}, "Taakbeheer");
-  processBox.append(h("div", { class: "mbar" }, pTitle, h("div", { class: "grow" }), systemButton, filter),
-    sorter(pState, drawProcesses, [["name", "Naam"], ["user", "Gebruiker", "sm-hide"], ["cpu", "Processor", "num"], ["mem", "Geheugen", "num"], ["pid", "PID", "num sm-hide"], [null, ""]]), pBody);
-  function drawProcesses() {
-    const text = filter.value.trim().toLowerCase();
-    const hidden = processes.filter((p) => p.system).length;
-    systemButton.textContent = showSystem ? "Systeemprocessen verbergen" : `Systeemprocessen tonen (${hidden})`;
-    const found = processes.filter((p) => (showSystem || !p.system) && (!text || `${p.name} ${p.user} ${p.pid} ${p.cmd}`.toLowerCase().includes(text)));
-    const shown = found;
-    pTitle.replaceChildren("Taakbeheer ", span("small soft", `${found.length}`));
-    pBody.replaceChildren(...order(shown, pState).map((p) => h("div", { class: "mrow", title: p.cmd },
-      h("span", { class: "cut" }, p.name), h("span", { class: "cut soft sm-hide" }, p.user), span("num", pct(p.cpu)), span("num", bytes(p.mem)), span("num soft sm-hide", String(p.pid)),
-      iconButton("stop", "Beëindigen", () => stopProcess(p)))));
-    if (!found.length) pBody.replaceChildren(h("div", { class: "soft empty-note" }, showSystem || !hidden ? "Geen processen gevonden" : "Geen processen van gebruikers. Toon de systeemprocessen om alles te zien."));
-  }
-
   async function load() {
     const now = await api("/api/monitor");
     const items = now.status;
@@ -152,14 +130,41 @@ function overview(page) {
     docker = now.docker !== false;
     drawContainers();
   }
-  const loadProcesses = async () => { processes = (await api("/api/monitor/processes")).processes; drawProcesses(); };
-  return Promise.all([load(), loadProcesses()]).then(() => { every(page, 5000, load); every(page, 5000, loadProcesses); });
+  return load().then(() => every(page, 5000, load));
+}
+
+// --- Taakbeheer: alle processen op een eigen pagina ---
+
+async function tasks(page) {
+  let processes = [];
+  const state = { key: "cpu", dir: -1 };
+  const count = span("small soft");
+  const filter = h("input", { type: "search", placeholder: "Zoeken", "aria-label": "Processen zoeken", oninput: () => draw() });
+  const body = h("div");
+  page.append(h("div", { class: "head" }, backLink(), h("h1", {}, "Taakbeheer"), h("div", { class: "grow" }, count), filter),
+    h("div", { class: "panel glass mlist processes" }, sorter(state, draw, [["name", "Naam"], ["user", "Gebruiker", "sm-hide"], ["cpu", "Processor", "num"], ["mem", "Geheugen", "num"], ["pid", "PID", "num sm-hide"], [null, ""]]), body));
+  function draw() {
+    const text = filter.value.trim().toLowerCase();
+    const found = processes.filter((p) => !text || `${p.name} ${p.user} ${p.pid} ${p.cmd}`.toLowerCase().includes(text));
+    count.textContent = found.length;
+    body.replaceChildren(...order(found, state).map((p) => h("div", { class: "mrow", title: p.cmd },
+      h("span", { class: "cut" }, p.name), h("span", { class: "cut soft sm-hide" }, p.user), span("num", pct(p.cpu)), span("num", bytes(p.mem)), span("num soft sm-hide", String(p.pid)),
+      iconButton("stop", "Beëindigen", () => stopProcess(p)))));
+    if (!found.length) body.replaceChildren(h("div", { class: "soft empty-note" }, "Geen processen gevonden"));
+  }
+  const load = async () => {
+    processes = (await api("/api/monitor/processes")).processes;
+    draw();
+  };
+  await load();
+  every(page, 5000, load);
 }
 
 function stopProcess(p) {
   const hard = h("input", { type: "checkbox" });
   const box = dialog("Proces beëindigen", h("div", { class: "stack" },
     h("div", {}, `${p.name} (PID ${p.pid}) vragen te stoppen. Niet opgeslagen werk van dit programma kan verloren gaan.`),
+    p.system ? h("div", {}, "Dit proces hoort bij het systeem of bij een container. Beëindigen kan de server of een app verstoren.") : null,
     h("label", { class: "check" }, hard, "Geforceerd (zonder het proces de kans te geven op te ruimen)")), [
     button("Annuleren", () => box.close()),
     button("Beëindigen", async () => { if (await attempt(() => api("/api/monitor/stop", { pid: p.pid, start: p.start, hard: hard.checked }), "Verzonden")) box.close(); }, "danger"),
@@ -246,7 +251,7 @@ async function detail(page, id, name) {
       h("button", { type: "button", class: chosen === value ? "active" : "", onclick: () => { chosen = value; paint(); } }, text)));
     if (last) built.forEach((c) => c.update(last.series, chosen, last.ranges));
   };
-  page.append(h("div", { class: "head" }, h("a", { class: "icon", href: "#/monitor", title: "Terug", "aria-label": "Terug" }, icon("back")), h("h1", { class: "grow" }, spec.title), ranges), ...content);
+  page.append(h("div", { class: "head" }, backLink(), h("h1", { class: "grow" }, spec.title), ranges), ...content);
   const refresh = async () => {
     last = await api(`/api/monitor/history?prefix=${encodeURIComponent(spec.prefix)}`);
     paint();
@@ -260,5 +265,6 @@ async function detail(page, id, name) {
 export default function monitor(page, args = []) {
   const [id, name] = args;
   if (!id) return overview(page);
+  if (id === "taken") return tasks(page);
   return detail(page, id, name);
 }

@@ -65,8 +65,8 @@ function shell() {
         h("button", { type: "button", class: "out", title: "Uitloggen", onclick: async () => { await attempt(() => api("/api/logout", {})); start(); } }, icon("logout"), h("span", {}, "Uitloggen")))));
   root.replaceChildren(h("div", { class: "shell" }, side, main));
   const route = () => {
-    const [first = "dashboard", ...rest] = location.hash.replace(/^#\//, "").split("/");
-    const id = first === "taakbeheer" ? "monitor" : first;  // oude bladwijzers
+    if (location.hash === "#/taakbeheer") return location.replace("#/monitor/taken");  // oude bladwijzers
+    const [id = "dashboard", ...rest] = location.hash.replace(/^#\//, "").split("/");
     document.querySelectorAll("dialog, .menu").forEach((d) => d.remove());
     toggle(false);
     const page = h("section");

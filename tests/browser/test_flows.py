@@ -128,7 +128,7 @@ def test_tekst_ongeldig_houdt_formulier(page):
 def test_alle_paginas_openen(page):
     sign_in(page)
     for name in ("apps", "schijven", "schijven/sdb", "schijven/sdc", "gebruikers", "shares", "bestanden",
-                 "taakbeheer", "monitor", "monitor/cpu", "monitor/mem", "monitor/net", "monitor/schijf", "monitor/temp", "monitor/gpu",
+                 "taakbeheer", "monitor", "monitor/taken", "monitor/cpu", "monitor/mem", "monitor/net", "monitor/schijf", "monitor/temp", "monitor/gpu",
                  "monitor/container/bestaat-niet", "updates", "instellingen", "logboek", "dashboard"):
         page.goto(page.base + "#/" + name)
         page.wait_for_selector("main h1")
@@ -321,13 +321,14 @@ def test_monitor_overzicht_en_grafieken(page):
     assert len(set(maten)) == 1, maten                              # alle tegels even hoog
     page.wait_for_selector(".containers a.mrow")
     assert page.locator(".containers a.mrow").count() == 2
-    voor = page.locator(".processes .mrow").count()                # systeemprocessen staan achter een knop
-    page.click("button:has-text('Systeemprocessen tonen')")
-    assert page.locator("button:has-text('Systeemprocessen verbergen')").count() == 1
-    assert page.locator(".processes .mrow").count() >= max(voor, 3)
-    page.fill(".processes input[type=search]", "zzzzzzzz")
+    page.click("a:has-text('Taakbeheer')")
+    page.wait_for_selector(".processes .mrow")
+    assert page.locator(".processes .mrow").count() > 2             # alles staat er, niets verborgen
+    page.fill("input[type=search]", "zzzzzzzz")
     page.wait_for_selector("text=Geen processen gevonden")
-    page.fill(".processes input[type=search]", "")
+    page.fill("input[type=search]", "")
+    page.click("a[title=Terug]")
+    page.wait_for_selector(".mtile")
     # Een tegel opent een eigen pagina met grafieken, geen venster.
     page.click(".mtile[href='#/monitor/cpu']")
     page.wait_for_selector(".chart svg")
@@ -350,7 +351,7 @@ def test_monitor_past_op_elk_scherm(page):
     sign_in(page)
     for width in (1440, 1100, 390):
         page.set_viewport_size({"width": width, "height": 900})
-        for name in ("monitor", "monitor/cpu", "monitor/net"):
+        for name in ("monitor", "monitor/taken", "monitor/cpu", "monitor/net"):
             page.goto(page.base + "#/" + name)
             page.wait_for_selector("main h1")
             page.wait_for_timeout(400)
