@@ -117,7 +117,7 @@ def test_processen_en_verbruik(proc_tree, monkeypatch):
     assert lijst[0]["pid"] == 10 and lijst[0]["cpu"] == 25.0 and lijst[1]["cpu"] == 0.0
 
 
-def test_beeindigen_alleen_hetzelfde_proces():
+def test_beeindigen_alleen_hetzelfde_proces(root):
     kind = subprocess.Popen(["sleep", "60"])
     try:
         begin = monitor.start_of(kind.pid)
