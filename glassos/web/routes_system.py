@@ -223,6 +223,11 @@ def make_backup(request):
     return Raw(json.dumps(backup.export(), indent=1, ensure_ascii=False).encode(), "application/json", backup.filename())
 
 
+@route("GET", "/api/backup/composes")
+def composes_zip(request):
+    return Raw(backup.composes_zip(), "application/zip", backup.composes_filename())
+
+
 @route("POST", "/api/backup/restore", limit=64 * 1024 * 1024)
 def restore_backup(request):
     return backup.restore(request.get("backup"))

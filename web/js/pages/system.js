@@ -61,7 +61,8 @@ export async function settings(page) {
       async (v) => { await api("/api/password", v); toast("Wachtwoord gewijzigd"); }))),
     card("Back-up", [h("div", { class: "soft" }, "Apps, shares, gebruikers en instellingen in één bestand. Zonder appdata."),
       h("div", { class: "small soft" }, "Het bestand bevat wachtwoordhashes en wachtwoorden uit compose-bestanden: bewaar het veilig.")],
-      [h("a", { class: "btn", href: "/api/backup", download: "" }, "Downloaden"), button("Terugzetten", restore)]),
+      [h("a", { class: "btn", href: "/api/backup", download: "" }, "Downloaden"),
+        h("a", { class: "btn", href: "/api/backup/composes", download: "" }, "Alle composes (zip)"), button("Terugzetten", restore)]),
     card("Server", h("div", { class: "soft" }, data.hostname), [
       button("Herstarten", () => confirmDialog("Server herstarten", "Alle apps stoppen even. glassOS is na de herstart vanzelf weer bereikbaar.", "Herstarten",
         async () => { await api("/api/power", { what: "restart" }); waitForServer(); })),

@@ -1,5 +1,8 @@
 # Wijzigingen
 
+## 1.10.0
+- Instellingen, Back-up: knop "Alle composes (zip)" downloadt de compose-bestanden van alle apps (ook gestopte) in één zip, één bestand per app.
+
 ## 1.9.4
 - Controleronde. Een gedownload glassOS-pakket wordt nu ook op grootte gecontroleerd, zodat een afgebroken download nooit wordt geïnstalleerd.
 - Eén app die niet te controleren is, breekt het zoeken naar updates van de andere apps niet meer af.

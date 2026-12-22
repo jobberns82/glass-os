@@ -209,3 +209,15 @@ def test_opruimen_image_met_naam_maar_zonder_tag(root):
     assert [i["tags"] for i in images.unused()] == [[]]
     assert images.clean() == {"removed": 1, "freed": 400, "failed": []}
     assert root.fake.images == []
+
+
+def test_alle_composes_in_een_zip(root):
+    import io
+    import zipfile
+    from glassos.apps import backup
+    finish(actions.save("web", SIMPLE, {"title": "Web"}, True))
+    actions.save("tweede", SIMPLE, {"title": "Tweede", "actief": False}, True)
+    with zipfile.ZipFile(io.BytesIO(backup.composes_zip())) as archive:
+        assert sorted(archive.namelist()) == ["tweede-docker-compose.yml", "web-docker-compose.yml"]
+        assert archive.read("web-docker-compose.yml").decode() == SIMPLE
+    assert backup.composes_filename().startswith("glassos-composes-") and backup.composes_filename().endswith(".zip")

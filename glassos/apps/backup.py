@@ -2,10 +2,12 @@
 Alleen handmatig: downloaden en terugzetten uit een bestand."""
 import base64
 import binascii
+import io
 import os
 import re
 import socket
 import time
+import zipfile
 from . import actions, appdata, store
 from ..compose import model, validate as compose_check
 from ..core import jobs, log, paths, validate
@@ -21,6 +23,19 @@ APPDATA_ROOTS = ("/srv/glassos/appdata", "/mnt/", "/media/")
 def filename():
     host = re.sub(r"[^A-Za-z0-9-]", "", socket.gethostname()) or "server"
     return f"glassos-backup-{host}-{time.strftime('%Y-%m-%d')}.json"
+
+
+def composes_filename():
+    return filename().replace("backup", "composes").replace(".json", ".zip")
+
+
+def composes_zip():
+    """Alle compose-bestanden (ook van gestopte apps) in één zip, één bestand per app."""
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+        for name in store.names():
+            archive.writestr(f"{name}-docker-compose.yml", store.read(name))
+    return buffer.getvalue()
 
 
 def export():

@@ -193,6 +193,9 @@ def test_backup_downloaden_en_herstarten(web, root):
     cookie = sign_in(web)
     status, headers, body = web("GET", "/api/backup", cookie=cookie)
     assert status == 200 and headers["Content-Disposition"].startswith('attachment; filename="glassos-backup-')
+    status, headers, body_zip = web("GET", "/api/backup/composes", cookie=cookie)
+    assert status == 200 and headers["Content-Type"] == "application/zip" and body_zip[:2] == b"PK"
+    assert web("GET", "/api/backup/composes")[0] == 401
     big = {"backup": json.loads(body), "vulling": "x" * (6 * 1024 * 1024)}
     assert web("POST", "/api/backup/restore", big, cookie=cookie)[0] == 200
     assert web("POST", "/api/power", {"what": "restart"}, cookie=cookie)[0] == 200
