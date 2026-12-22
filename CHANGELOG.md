@@ -1,5 +1,10 @@
 # Wijzigingen
 
+## 1.11.1
+- Monitor: de processen van het systeem staan achter een knop, zodat de lijst alleen laat zien wat van gebruikers is.
+- Monitor: een tegel Systeem met besturingssysteem, kernel, processor, geheugen, moederbord en BIOS (als de server die gegevens deelt). De infoknop is daardoor vervallen.
+- Monitor: de tegel Temperaturen toont per soort sensor de hoogste waarde.
+
 ## 1.11.0
 - Nieuwe pagina Monitor, in plaats van Taakbeheer: live cijfers van de processor (ook per kern), het geheugen, het netwerk, de schijfsnelheid, de temperaturen en de GPU (AMD en NVIDIA), met per tegel een eigen pagina met grafieken over 5 minuten, 1 uur en 24 uur.
 - Per container: processor, geheugen, netwerk, lezen en schrijven, met status (gezond, gestopt, herstart steeds) en een eigen pagina met grafieken.

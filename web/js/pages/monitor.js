@@ -11,6 +11,7 @@ const PLAIN = ["Composite", "temp1", "edge", "Package id 0", "Tctl"];
 const sensorName = (t) => { const chip = CHIP[t.chip] || t.chip; return PLAIN.includes(t.label) ? chip : `${chip} ${t.label}`; };
 const span = (cls, ...content) => h("span", { class: cls }, ...content);
 let chosen = "5m";
+let showSystem = false;
 
 // --- Overzicht ---
 
@@ -41,7 +42,10 @@ function tiles(now) {
   ];
   if (hot.length) {
     const top = cpu.temp != null ? cpu.temp : Math.max(...hot.map((t) => t.value));
-    const others = hot.filter((t) => t.chip !== "k10temp" && t.chip !== "coretemp").slice(0, 3).map((t) => `${sensorName(t)} ${FORMAT.temp(t.value)}`);
+    // Per soort sensor de hoogste waarde, zonder de processor (die staat al groot in beeld).
+    const hottest = new Map();
+    for (const t of hot) { const name = CHIP[t.chip] || t.chip; if (name !== "Processor" && !(hottest.get(name) >= t.value)) hottest.set(name, t.value); }
+    const others = [...hottest].slice(0, 3).map(([name, value]) => `${name} ${FORMAT.temp(value)}`);
     list.push(tile("#/monitor/temp", "Temperaturen", `${hot.length} sensoren${now.fans.length ? ` · ${now.fans.length} ventilatoren` : ""}`, FORMAT.temp(top), spark([s["cpu.temp"] || []]), others));
   }
   now.gpus.forEach((g) => list.push(tile("#/monitor/gpu", now.gpus.length > 1 ? `GPU ${g.index + 1}` : "GPU", g.name, g.busy != null ? pct(g.busy) : "–",
@@ -73,16 +77,22 @@ function stateOf(c) {
   return ["", c.state === "paused" ? "gepauzeerd" : "gestopt"];
 }
 
+function system(now) {
+  const i = now.info;
+  return h("div", { class: "panel glass mtile sys" }, h("div", { class: "mt-head" }, h("h2", {}, "Systeem"), span("small soft", i.host)),
+    facts([["Systeem", i.system], ["Kernel", `${i.kernel} · ${i.arch}`], ["Processor", `${i.cpu} · ${i.cpus} threads`], ["Geheugen", bytes(i.mem)],
+      ["Moederbord", i.board || i.product], ["BIOS", i.bios], ["Aan sinds", `${new Date(i.boot * 1000).toLocaleDateString("nl-NL", { day: "numeric", month: "short" })} (${ago(now.uptime)})`],
+      ["Netwerkadres", i.address], ["Docker", i.docker], ["glassOS", i.version]]));
+}
+
 function overview(page) {
   const status = h("button", { type: "button", class: "status" });
   const statusList = h("div", { class: "panel glass rows", hidden: true });
-  const infoBox = h("div", { class: "panel glass", hidden: true });
-  const infoButton = iconButton("info", "Systeeminformatie", () => { infoBox.hidden = !infoBox.hidden; });
   status.onclick = () => { statusList.hidden = !statusList.hidden; };
   const tilesBox = h("div", { class: "mtiles" });
   const containersBox = h("div", { class: "panel glass mlist containers" });
   const processBox = h("div", { class: "panel glass mlist processes" });
-  page.append(h("div", { class: "head" }, h("h1", {}, "Monitor"), h("div", { class: "grow statusbox" }, status), infoButton), statusList, infoBox, tilesBox, containersBox, processBox);
+  page.append(h("div", { class: "head" }, h("h1", {}, "Monitor"), h("div", { class: "grow statusbox" }, status)), statusList, tilesBox, containersBox, processBox);
 
   // Containers
   let containers = [];
@@ -107,20 +117,23 @@ function overview(page) {
   // Processen
   let processes = [];
   const pState = { key: "cpu", dir: -1 };
+  const systemButton = h("button", { type: "button", class: "btn", onclick: () => { showSystem = !showSystem; drawProcesses(); } });
   const filter = h("input", { type: "search", placeholder: "Zoeken", "aria-label": "Processen zoeken", oninput: () => drawProcesses() });
   const pBody = h("div");
   const pTitle = h("h2", {}, "Processen");
-  processBox.append(h("div", { class: "mbar" }, pTitle, h("div", { class: "grow" }), filter),
+  processBox.append(h("div", { class: "mbar" }, pTitle, h("div", { class: "grow" }), systemButton, filter),
     sorter(pState, drawProcesses, [["name", "Naam"], ["user", "Gebruiker", "sm-hide"], ["cpu", "Processor", "num"], ["mem", "Geheugen", "num"], ["pid", "PID", "num sm-hide"], [null, ""]]), pBody);
   function drawProcesses() {
     const text = filter.value.trim().toLowerCase();
-    const found = processes.filter((p) => !text || `${p.name} ${p.user} ${p.pid} ${p.cmd}`.toLowerCase().includes(text));
+    const hidden = processes.filter((p) => p.system).length;
+    systemButton.textContent = showSystem ? "Systeemprocessen verbergen" : `Systeemprocessen tonen (${hidden})`;
+    const found = processes.filter((p) => (showSystem || !p.system) && (!text || `${p.name} ${p.user} ${p.pid} ${p.cmd}`.toLowerCase().includes(text)));
     const shown = found;
-    pTitle.replaceChildren("Processen ", span("small soft", `${processes.length}`));
+    pTitle.replaceChildren("Processen ", span("small soft", `${found.length}`));
     pBody.replaceChildren(...order(shown, pState).map((p) => h("div", { class: "mrow", title: p.cmd },
       h("span", { class: "cut" }, p.name), h("span", { class: "cut soft sm-hide" }, p.user), span("num", pct(p.cpu)), span("num", bytes(p.mem)), span("num soft sm-hide", String(p.pid)),
       iconButton("stop", "Beëindigen", () => stopProcess(p)))));
-    if (!found.length) pBody.replaceChildren(h("div", { class: "soft empty-note" }, "Geen processen gevonden"));
+    if (!found.length) pBody.replaceChildren(h("div", { class: "soft empty-note" }, showSystem || !hidden ? "Geen processen gevonden" : "Geen processen van gebruikers. Toon de systeemprocessen om alles te zien."));
   }
 
   async function load() {
@@ -129,10 +142,7 @@ function overview(page) {
     status.replaceChildren(h("span", { class: `dot ${items.length ? "deels" : "aan"}` }), span("", items.length ? `${items[0].tekst}${items.length > 1 ? ` en ${items.length - 1} meer` : ""}` : "Alles in orde"));
     statusList.replaceChildren(...items.map((i) => h("a", { class: "row", href: i.link }, h("span", { class: "dot deels" }, ""), h("span", { class: "grow" }, i.tekst), span("link", "Bekijken"))));
     if (!items.length) statusList.hidden = true;
-    const i = now.info;
-    infoBox.replaceChildren(facts([["Server", i.host], ["Systeem", i.system], ["Kernel", `${i.kernel} · ${i.arch}`], ["Processor", `${i.cpu} · ${i.cpus} threads`], ["Geheugen", bytes(i.mem)],
-      ["Aan sinds", `${new Date(i.boot * 1000).toLocaleString("nl-NL", { dateStyle: "medium", timeStyle: "short" })} (${ago(now.uptime)})`], ["Netwerkadres", i.address], ["Docker", i.docker], ["glassOS", i.version]]));
-    tilesBox.replaceChildren(...tiles(now));
+    tilesBox.replaceChildren(...tiles(now), system(now));
     containers = now.containers || [];
     drawContainers();
   }

@@ -263,7 +263,7 @@ def read_processes():
         if not args:
             continue  # kernelthreads en zombies: geen programma om te beheren
         base = os.path.basename(args.split(" ")[0])
-        found[pid] = {"pid": pid, "name": base if base.startswith(comm) else comm, "user": user_name(uid), "cmd": args[:300],
+        found[pid] = {"pid": pid, "uid": uid, "name": base if base.startswith(comm) else comm, "user": user_name(uid), "cmd": args[:300],
                       "threads": threads, "start": start, "ticks": ticks, "mem": int(statm[1]) * page if len(statm) > 1 else 0}
     return found
 
@@ -277,7 +277,8 @@ def with_cpu(old, new, span, cpus):
         share = 0.0
         if before and before["start"] == item["start"] and span > 0:
             share = max(0.0, 100 * (item["ticks"] - before["ticks"]) / (clock * span * cpus))
-        result.append({k: item[k] for k in ("pid", "name", "user", "cmd", "threads", "start", "mem")} | {"cpu": round(share, 1)})
+        result.append({k: item[k] for k in ("pid", "name", "user", "cmd", "threads", "start", "mem")}
+                      | {"cpu": round(share, 1), "system": item["uid"] < 1000 or item["uid"] == 65534})
     result.sort(key=lambda p: (-p["cpu"], -p["mem"]))
     return result
 
@@ -566,6 +567,22 @@ def findings():
     return found
 
 
+JUNK = ("to be filled", "default string", "system product name", "system manufacturer", "not specified", "o.e.m.", "none")
+
+
+def dmi(name):
+    text = read(f"{SYS}/class/dmi/id/{name}").strip()
+    return "" if not text or any(j in text.lower() for j in JUNK) else text
+
+
+def hardware():
+    """Moederbord en BIOS uit de firmware van de server. Leeg als de server die niet deelt."""
+    board = " ".join(x for x in (dmi("board_vendor"), dmi("board_name")) if x)
+    product = " ".join(x for x in (dmi("sys_vendor"), dmi("product_name")) if x)
+    bios = " · ".join(x for x in (dmi("bios_version"), dmi("bios_date")) if x)
+    return {"board": board, "product": product if product != board else "", "bios": bios}
+
+
 def info():
     """Vaste gegevens over de server. Verandert zelden, dus even bewaard."""
     if _cache.get("info", (0,))[0] > time.time() - 300:
@@ -581,7 +598,7 @@ def info():
     uname = os.uname()
     data = {"host": socket.gethostname(), "system": release.get("PRETTY_NAME", "").strip('"'), "kernel": uname.release, "arch": uname.machine,
             "cpu": model, "cpus": os.cpu_count() or 1, "mem": memory(parse_meminfo(read(f"{PROC}/meminfo")))["total"],
-            "boot": boot, "docker": docker.out.strip() if docker.ok else "", "version": paths.version(), "address": metrics.address()}
+            "boot": boot, "docker": docker.out.strip() if docker.ok else "", "version": paths.version(), "address": metrics.address(), **hardware()}
     _cache["info"] = (time.time(), data)
     return data
 

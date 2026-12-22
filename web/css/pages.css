@@ -136,3 +136,8 @@ h2.section { margin: 18px 0 8px; font-size: 13px; color: var(--soft); }
   .mbar input { width: 130px; }
   .statusbox { flex-basis: 100%; order: 3; }
 }
+
+.mtile.sys { grid-template-rows: auto auto; align-content: start; }
+.mtile.sys .kv { font-size: 13px; }
+@media (min-width: 1000px) { .mtile.sys { grid-column: span 2; } }
+.mbar .btn { padding: 4px 12px; font-size: 13px; }

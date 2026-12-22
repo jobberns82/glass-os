@@ -85,6 +85,18 @@ def test_sensoren_zonder_schijfsensor(sys_tree):
     assert monitor.frequency() == 3500
 
 
+def test_hardware_uit_de_firmware(sys_tree):
+    def put(path, text):
+        (sys_tree / path).parent.mkdir(parents=True, exist_ok=True)
+        (sys_tree / path).write_text(text)
+    put("class/dmi/id/board_vendor", "ASRock\n")
+    put("class/dmi/id/board_name", "B550M\n")
+    put("class/dmi/id/sys_vendor", "To Be Filled By O.E.M.\n")   # fabrieksvulling telt niet
+    put("class/dmi/id/bios_version", "P3.20\n")
+    put("class/dmi/id/bios_date", "01/05/2022\n")
+    assert monitor.hardware() == {"board": "ASRock B550M", "product": "", "bios": "P3.20 · 01/05/2022"}
+
+
 def test_gpu_amd(sys_tree):
     [gpu] = monitor.gpus()
     assert (gpu["busy"], gpu["vram_used"], gpu["vram_total"], gpu["temp"], gpu["power"], gpu["index"]) == (37, 1000, 4000, 48.0, 12.5, 0)
@@ -115,6 +127,7 @@ def test_processen_en_verbruik(proc_tree, monkeypatch):
     tweede = monitor.read_processes()
     lijst = monitor.with_cpu(eerst, tweede, 2.0, 2)   # 100 ticks = 1 s processortijd in 2 s op 2 kernen
     assert lijst[0]["pid"] == 10 and lijst[0]["cpu"] == 25.0 and lijst[1]["cpu"] == 0.0
+    assert [p["system"] for p in lijst] == [monitor.os.getuid() < 1000] * 2
 
 
 def test_beeindigen_alleen_hetzelfde_proces(root):
