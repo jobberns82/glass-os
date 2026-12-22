@@ -1,5 +1,8 @@
 # Wijzigingen
 
+## 1.10.1
+- Zoeken naar app-updates is veel sneller: glassOS vraagt bij de registry alleen het versienummer (digest) van de nieuwste image op en vergelijkt dat met wat er draait, zoals Dock. Er wordt niets meer opgehaald om te controleren. Kan vergelijken niet (privé-image, lokaal gebouwd), dan haalt glassOS de image voor die app op, zoals voorheen.
+
 ## 1.10.0
 - Instellingen, Back-up: knop "Alle composes (zip)" downloadt de compose-bestanden van alle apps (ook gestopte) in één zip, één bestand per app.
 

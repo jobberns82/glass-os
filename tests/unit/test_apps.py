@@ -1,3 +1,4 @@
+import json
 from conftest import FIXTURES, finish
 import pytest
 from glassos.apps import actions, store, updates
@@ -77,7 +78,7 @@ def test_update_gevonden(root, monkeypatch):
 
     monkeypatch.setattr(root.fake, "docker", docker)
     updates.check()
-    assert store.meta("web")["update"] and asked == ["nginx:latest", "sha256:old"]
+    assert store.meta("web")["update"] and asked[-2:] == ["nginx:latest", "sha256:old"]
     assert store.meta("web")["versie"] == ["1.1.0", "1.2.0"]
 
 
@@ -221,3 +222,59 @@ def test_alle_composes_in_een_zip(root):
         assert sorted(archive.namelist()) == ["tweede-docker-compose.yml", "web-docker-compose.yml"]
         assert archive.read("web-docker-compose.yml").decode() == SIMPLE
     assert backup.composes_filename().startswith("glassos-composes-") and backup.composes_filename().endswith(".zip")
+
+
+def _register(monkeypatch, root, local_digests, remote, label="1.1.0"):
+    """Nagebootste Docker en registry: wat de container draait en wat de registry nu onder de tag heeft."""
+    from glassos.apps import registry
+    original, calls = root.fake.docker, []
+
+    def docker(args):
+        calls.append(args)
+        if args[1] == "inspect":
+            return run.Result(0, "nginx:latest sha256:old\n")
+        if args[1:3] == ["image", "inspect"]:
+            return run.Result(0, json.dumps([f"nginx@{d}" for d in local_digests]) + f" {label}")
+        return original(args)
+
+    def fetch(url, method="GET", headers=None):
+        if method == "HEAD":
+            return 200, {"docker-content-digest": remote}, b""
+        if "/manifests/" in url:
+            return 200, {}, json.dumps({"config": {"digest": "sha256:cfg"}}).encode()
+        return 200, {}, json.dumps({"config": {"Labels": {"org.opencontainers.image.version": "1.2.0"}}}).encode()
+
+    monkeypatch.setattr(root.fake, "docker", docker)
+    monkeypatch.setattr(registry, "fetch", fetch)
+    return calls
+
+
+def test_update_zonder_iets_op_te_halen(root, monkeypatch):
+    finish(actions.save("web", SIMPLE, {}, True))
+    calls = _register(monkeypatch, root, ["sha256:aaa"], "sha256:bbb")
+    updates.check()
+    assert store.meta("web")["update"] and store.meta("web")["versie"] == ["1.1.0", "1.2.0"]
+    assert not [c for c in calls if "pull" in c]  # alleen de registry is gevraagd
+
+
+def test_actueel_als_de_digest_gelijk_is(root, monkeypatch):
+    finish(actions.save("web", SIMPLE, {}, True))
+    calls = _register(monkeypatch, root, ["sha256:aaa", "sha256:bbb"], "sha256:bbb")
+    updates.check()
+    assert not store.meta("web")["update"] and not [c for c in calls if "pull" in c]
+
+
+def test_zonder_digest_valt_terug_op_ophalen(root, monkeypatch):
+    finish(actions.save("web", SIMPLE, {}, True))
+    calls = _register(monkeypatch, root, [], "sha256:bbb")  # lokaal gebouwd: geen digest
+    updates.check()
+    assert [c for c in calls if "pull" in c]
+
+
+def test_image_verwijzingen_lezen():
+    from glassos.apps.registry import parse
+    assert parse("nginx") == ("docker.io", "library/nginx", "latest")
+    assert parse("linuxserver/sonarr:4") == ("docker.io", "linuxserver/sonarr", "4")
+    assert parse("ghcr.io/jobberns82/files:latest") == ("ghcr.io", "jobberns82/files", "latest")
+    assert parse("localhost:5000/app") == ("localhost:5000", "app", "latest")
+    assert parse("nginx@sha256:abc") is None and parse("sha256:abc") is None
