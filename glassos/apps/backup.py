@@ -74,7 +74,7 @@ def _app(item):
         try:
             logo = base64.b64decode(item["logo"], validate=True)
         except (binascii.Error, TypeError, ValueError):
-            raise Fout("het logo kon niet worden gelezen")
+            raise Fout("het logo kon niet worden gelezen") from None
     store.save(name, text)
     store.set_meta(name, **meta)
     if logo:
@@ -116,7 +116,7 @@ def _settings(own):
         try:
             ops.choose_appdata(mount)
         except Fout:
-            raise Fout(f"De appdata-schijf {mount} is niet aangekoppeld of niet geschikt. Koppel die eerst aan en probeer het opnieuw.")
+            raise Fout(f"De appdata-schijf {mount} is niet aangekoppeld of niet geschikt. Koppel die eerst aan en probeer het opnieuw.") from None
         done.append(f"Appdata-plek {mount or 'systeemschijf'}")
     if isinstance(hostname, str) and hostname and hostname != socket.gethostname():
         settings.set_hostname(hostname)

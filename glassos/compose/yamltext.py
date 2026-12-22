@@ -12,9 +12,9 @@ def parse(text):
     except yaml.MarkedYAMLError as error:
         mark = error.problem_mark or error.context_mark
         line = f" op regel {mark.line + 1}" if mark else ""
-        raise Fout(f"De tekst is geen geldige YAML{line}")
+        raise Fout(f"De tekst is geen geldige YAML{line}") from None
     except (yaml.YAMLError, RecursionError):
-        raise Fout("De tekst is geen geldige YAML")
+        raise Fout("De tekst is geen geldige YAML") from None
 
 
 def get(node, key):

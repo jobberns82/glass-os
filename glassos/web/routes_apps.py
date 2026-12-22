@@ -74,7 +74,7 @@ def save_logo(name, value):
     try:
         data = base64.b64decode(value.split(",", 1)[-1], validate=True)
     except ValueError:
-        raise Fout("Het logo kon niet worden gelezen")
+        raise Fout("Het logo kon niet worden gelezen") from None
     store.save_logo(name, data)
 
 

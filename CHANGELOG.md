@@ -1,5 +1,10 @@
 # Wijzigingen
 
+## 1.9.4
+- Controleronde. Een gedownload glassOS-pakket wordt nu ook op grootte gecontroleerd, zodat een afgebroken download nooit wordt geïnstalleerd.
+- Eén app die niet te controleren is, breekt het zoeken naar updates van de andere apps niet meer af.
+- Foutmeldingen bewaren hun oorzaak netjes in de code. Geen zichtbare wijzigingen.
+
 ## 1.9.3
 - Mobiele weergave: op de schijfpagina staan de knoppen van een partitie onder de tekst in plaats van erdoorheen, en op Instellingen hebben vakken geen lege ruimte meer.
 

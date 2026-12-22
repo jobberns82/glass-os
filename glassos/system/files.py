@@ -126,7 +126,7 @@ def paste(sources, destination, move):
             except (OSError, shutil.Error) as error:
                 if not move and target.is_dir():
                     shutil.rmtree(target, ignore_errors=True)
-                raise Fout(f"{item.name}: {getattr(error, 'strerror', None) or 'plakken mislukt'}")
+                raise Fout(f"{item.name}: {getattr(error, 'strerror', None) or 'plakken mislukt'}") from None
         log.add("bestanden", f"{len(items)} item(s) {'verplaatst' if move else 'gekopieerd'} naar {destination}")
 
     return jobs.start("bestanden", "Verplaatsen" if move else "Kopiëren", work)
@@ -156,7 +156,7 @@ def delete(sources):
             try:
                 shutil.rmtree(item) if folder else os.unlink(item)
             except OSError as error:
-                raise Fout(f"{item.name}: {error.strerror or 'verwijderen mislukt'}")
+                raise Fout(f"{item.name}: {error.strerror or 'verwijderen mislukt'}") from None
         log.add("bestanden", f"{len(items)} item(s) verwijderd")
 
     return jobs.start("bestanden", "Verwijderen", work)

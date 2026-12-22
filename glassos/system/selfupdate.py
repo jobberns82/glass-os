@@ -31,7 +31,7 @@ def releases(max_age=3600):
         data = json.loads(fetch(API))
     except (OSError, ValueError):
         _failed[0] = time.time()
-        raise Fout("GitHub is niet bereikbaar")
+        raise Fout("GitHub is niet bereikbaar") from None
     found = []
     for item in data:
         match = re.fullmatch(r"v(\d+\.\d+\.\d+)", item.get("tag_name", ""))
@@ -39,7 +39,7 @@ def releases(max_age=3600):
             continue
         asset = next((a for a in item.get("assets", []) if a["name"] == package(match[1])), None)
         if asset:
-            found.append({"version": match[1], "notes": item.get("body", ""), "url": asset["browser_download_url"]})
+            found.append({"version": match[1], "notes": item.get("body", ""), "url": asset["browser_download_url"], "size": asset.get("size")})
     found.sort(key=lambda r: number(r["version"]), reverse=True)
     _cache[:] = [time.time(), found]
     return found
@@ -67,7 +67,7 @@ def download(version):
     if not release or not release["url"].startswith(f"https://github.com/{REPO}/releases/download/"):
         raise Fout(f"Versie {version} is niet gevonden op GitHub")
     data = fetch(release["url"])
-    if not data.startswith(b"!<arch>"):
+    if not data.startswith(b"!<arch>") or (release.get("size") and len(data) != release["size"]):
         raise Fout("Het gedownloade pakket is beschadigd")
     target.parent.mkdir(parents=True, exist_ok=True)
     partial = target.with_suffix(".part")

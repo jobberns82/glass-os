@@ -56,3 +56,31 @@ def test_ongeldige_versie(github):
 def test_updatescript_gebruikt_apt_get():
     script = (paths.CODE / "packaging/update.sh").read_text()
     assert "apt-get install -y --allow-downgrades" in script and "dpkg -i" not in script
+
+
+def test_afgebroken_download_wordt_geweigerd(root, monkeypatch):
+    name = "glassos_1.2.0_all.deb"
+    url = f"https://github.com/{selfupdate.REPO}/releases/download/v1.2.0/{name}"
+    data = [{"tag_name": "v1.2.0", "body": "", "assets": [{"name": name, "browser_download_url": url, "size": 5000}]}]
+    monkeypatch.setattr(selfupdate, "fetch", lambda u: json.dumps(data).encode() if "api." in u else b"!<arch>\nafgebroken")
+    monkeypatch.setattr(paths, "version", lambda: "1.1.0")
+    selfupdate._cache[:] = [0, []]
+    selfupdate._failed[:] = [0]
+    with pytest.raises(Fout, match="beschadigd"):
+        selfupdate.download("1.2.0")
+    assert not (paths.packages() / name).exists()
+
+
+def test_kapotte_app_breekt_updatecontrole_niet_af(root, monkeypatch):
+    from glassos.apps import updates
+    seen = []
+    monkeypatch.setattr(updates.store, "names", lambda: ["a", "b", "c"])
+
+    def check_one(name, job):
+        seen.append(name)
+        if name == "b":
+            raise RuntimeError("kapot")
+
+    monkeypatch.setattr(updates, "_check_one", check_one)
+    updates.check()
+    assert sorted(seen) == ["a", "b", "c"]

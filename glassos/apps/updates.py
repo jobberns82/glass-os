@@ -51,7 +51,14 @@ def _check_one(name, job):
             log.error("app", f"{name}: automatisch bijwerken niet gestart ({error})")
 
 
+def _safe(name, job):
+    try:
+        _check_one(name, job)
+    except Exception as error:  # één app die faalt mag de controle van de rest niet afbreken
+        log.error("app", f"{name}: controleren op updates mislukt ({error!r})")
+
+
 def check(job=None):
     """Alle apps tegelijk (maximaal PARALLEL), zodat een update meteen verschijnt in plaats van na de rij ervoor."""
     with ThreadPoolExecutor(PARALLEL) as pool:
-        list(pool.map(lambda name: _check_one(name, job), store.names()))
+        list(pool.map(lambda name: _safe(name, job), store.names()))

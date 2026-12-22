@@ -98,7 +98,7 @@ def subscribe(endpoint, p256dh, auth):
         if len(unb64(p256dh)) != 65 or len(unb64(auth)) != 16:
             raise ValueError
     except ValueError:
-        raise Fout("Ongeldige koppeling met de browser")
+        raise Fout("Ongeldige koppeling met de browser") from None
     with store.lock:
         data = _load()
         devices = [d for d in data.get("devices", []) if d["endpoint"] != endpoint]

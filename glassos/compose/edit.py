@@ -277,6 +277,6 @@ def apply(text, op):
         else:
             raise Fout("Onbekende bewerking")
     except (IndexError, KeyError, TypeError, AttributeError):
-        raise Fout("Deze wijziging past niet meer bij de tekst")
+        raise Fout("Deze wijziging past niet meer bij de tekst") from None
     model.form(result)
     return result, extra

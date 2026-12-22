@@ -21,7 +21,7 @@ class Runner:
         try:
             done = subprocess.run(
                 [str(a) for a in args], input=input, capture_output=True, text=True,
-                errors="replace", timeout=timeout, cwd=cwd,
+                errors="replace", timeout=timeout, cwd=cwd, check=False,
                 env={**os.environ, "LC_ALL": "C.UTF-8", **(env or {})})
         except FileNotFoundError:
             return Result(127, "", f"{args[0]} is niet geïnstalleerd")
