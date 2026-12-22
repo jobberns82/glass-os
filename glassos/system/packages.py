@@ -1,5 +1,6 @@
 """apt: installeren op verzoek en systeemupdates."""
 import re
+import time
 from ..core import jobs, log, paths, run, store
 from ..core.errors import Fout
 
@@ -62,18 +63,28 @@ def set_auto(on):
     return jobs.start("apt", "Automatische veiligheidsupdates instellen", work)
 
 
+_known = {}  # 'apt list' kost veel rekentijd, dus het antwoord even bewaren
+
+
 def upgradable():
+    if _known.get("until", 0) > time.time():
+        return _known["found"]
     result = run.run(["apt", "list", "--upgradable"], timeout=120)
     found = []
     for line in result.out.splitlines():
         match = re.match(r"([^/]+)/\S+ (\S+) \S+ \[\S+[^:]*: (\S+)\]", line)
         if match:
             found.append({"name": match[1], "new": match[2], "old": match[3]})
+    _known.update(found=found, until=time.time() + 300)
     return found
 
 
 def refresh():
-    return jobs.start("apt", "Zoeken naar systeemupdates", lambda job: _stream(job, [*APT, "update"]))
+    def work(job):
+        _stream(job, [*APT, "update"])
+        _known.clear()
+
+    return jobs.start("apt", "Zoeken naar systeemupdates", work)
 
 
 def upgrade():
@@ -81,5 +92,6 @@ def upgrade():
         # in een eigen systemd-taak, zodat een herstart van glassOS de upgrade niet afbreekt
         _stream(job, ["systemd-run", "--unit=glassos-systeemupdate", "--collect", "--wait", "--pipe",
                       "--setenv=DEBIAN_FRONTEND=noninteractive", *APT, "upgrade", "-y", "--with-new-pkgs"])
+        _known.clear()
 
     return jobs.start("apt", "Systeem bijwerken", work)

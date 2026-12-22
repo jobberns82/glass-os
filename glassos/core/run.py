@@ -2,6 +2,7 @@
 import os
 import subprocess
 from dataclasses import dataclass
+from . import dockerapi
 from .errors import Fout
 
 
@@ -42,6 +43,9 @@ class Runner:
             on_line(line.rstrip("\n"))
         return process.wait()
 
+    def api(self, path):
+        return dockerapi.get(path)
+
 
 _runner = Runner()
 
@@ -57,6 +61,11 @@ def run(args, **kwargs):
 
 def stream(args, on_line, **kwargs):
     return _runner.stream(args, on_line, **kwargs)
+
+
+def api(path):
+    """Antwoord van Docker zelf (alleen lezen). Gooit Fout als Docker niet antwoordt."""
+    return _runner.api(path)
 
 
 def must(args, message, **kwargs):

@@ -1,5 +1,5 @@
 // Monitor: overzicht met tegels, containers en processen; per onderdeel een eigen pagina met grafieken.
-import { h, api, every, bytes, icon, iconButton, dialog, button, attempt } from "../core.js";
+import { h, api, every, bits, bytes, icon, iconButton, dialog, button, attempt } from "../core.js";
 import { chart, spark, FORMAT } from "../chart.js";
 
 const num = (n, digits = 0) => n.toLocaleString("nl-NL", { maximumFractionDigits: digits });
@@ -34,7 +34,7 @@ function tiles(now) {
     tile("#/monitor/mem", "Geheugen", bytes(mem.total), pct(mem.percent), spark([s["mem.pct"] || []], { max: 100 }),
       [`${bytes(mem.used)} in gebruik`, `cache ${bytes(mem.cached)}`, mem.swap_total ? `swap ${bytes(mem.swap_used)} van ${bytes(mem.swap_total)}` : null]),
     tile("#/monitor/net", "Netwerk", `${net.interfaces.length} ${net.interfaces.length === 1 ? "kaart" : "kaarten"}`,
-      [span("c1", "↓ ", rate(net.down)), span("c2", "↑ ", rate(net.up))], spark([s["net.down"] || [], s["net.up"] || []]),
+      [span("c1", "↓ ", bits(net.down)), span("c2", "↑ ", bits(net.up))], spark([s["net.down"] || [], s["net.up"] || []]),
       net.interfaces.slice(0, 2).map((i) => `${i.name}${i.speed ? ` · ${speed(i.speed)}` : ""}`)),
     tile("#/monitor/schijf", "Schijfsnelheid", `${disk.devices.length} ${disk.devices.length === 1 ? "schijf" : "schijven"}`,
       [span("c1", span("unit", "lezen "), rate(disk.read)), span("c2", span("unit", "schrijven "), rate(disk.write))], spark([s["disk.read"] || [], s["disk.write"] || []]),
@@ -91,7 +91,7 @@ function system(now) {
 function overview(page) {
   const status = h("button", { type: "button", class: "status" });
   const statusList = h("div", { class: "panel glass rows", hidden: true });
-  status.onclick = () => { statusList.hidden = !statusList.hidden; };
+  status.onclick = () => { statusList.hidden = !statusList.hidden || !statusList.children.length; };
   const systemBox = h("dl", { class: "panel glass strip" });
   const tilesBox = h("div", { class: "mtiles" });
   const containersBox = h("div", { class: "panel glass mlist containers" });
@@ -99,7 +99,7 @@ function overview(page) {
   page.append(h("div", { class: "head" }, h("h1", {}, "Monitor"), h("div", { class: "grow statusbox" }, status)), statusList, systemBox, tilesBox, containersBox, processBox);
 
   // Containers
-  let containers = [];
+  let containers = [], docker = true;
   const cState = { key: "cpu", dir: -1 };
   const cBody = h("div");
   const cTitle = h("h2", {}, "Containers");
@@ -113,9 +113,9 @@ function overview(page) {
       const [dot, note] = stateOf(c);
       return h("a", { class: "mrow", href: `#/monitor/container/${encodeURIComponent(c.name)}`, title: c.image },
         h("span", { class: `dot ${dot}` }), h("span", { class: "cut" }, c.name, note ? span(`small ${dot === "fout" ? "bad" : "soft"} note`, note) : null),
-        cell(c, "cpu", pct(c.cpu)), cell(c, "mem", bytes(c.mem)), cell(c, "net", rate(c.net), "sm-hide"), cell(c, "read", rate(c.read), "sm-hide"), cell(c, "write", rate(c.write), "sm-hide"));
+        cell(c, "cpu", pct(c.cpu)), cell(c, "mem", bytes(c.mem)), cell(c, "net", bits(c.net), "sm-hide"), cell(c, "read", rate(c.read), "sm-hide"), cell(c, "write", rate(c.write), "sm-hide"));
     }));
-    if (!containers.length) cBody.replaceChildren(h("div", { class: "soft empty-note" }, "Er zijn geen containers"));
+    if (!containers.length) cBody.replaceChildren(h("div", { class: "soft empty-note" }, docker ? "Er zijn geen containers" : "Docker antwoordt niet"));
   }
 
   // Processen
@@ -149,10 +149,11 @@ function overview(page) {
     systemBox.replaceChildren(...system(now));
     tilesBox.replaceChildren(...tiles(now));
     containers = now.containers || [];
+    docker = now.docker !== false;
     drawContainers();
   }
   const loadProcesses = async () => { processes = (await api("/api/monitor/processes")).processes; drawProcesses(); };
-  return Promise.all([load(), loadProcesses()]).then(() => { every(page, 3000, load); every(page, 3000, loadProcesses); });
+  return Promise.all([load(), loadProcesses()]).then(() => { every(page, 5000, load); every(page, 5000, loadProcesses); });
 }
 
 function stopProcess(p) {
@@ -187,8 +188,8 @@ const SPECS = {
   }),
   net: (now) => ({
     title: "Netwerk", prefix: "net.",
-    sections: [{ charts: [{ title: "Totaal", unit: "rate", lines: [{ key: "net.down", label: "↓" }, { key: "net.up", label: "↑" }] }], wide: true },
-      { title: "Per kaart", charts: now.net.interfaces.map((i) => ({ title: i.speed ? `${i.name} · ${speed(i.speed)}` : i.name, unit: "rate", lines: [{ key: `net.${i.name}.down`, label: "↓" }, { key: `net.${i.name}.up`, label: "↑" }] })) }],
+    sections: [{ charts: [{ title: "Totaal", unit: "bits", lines: [{ key: "net.down", label: "↓" }, { key: "net.up", label: "↑" }] }], wide: true },
+      { title: "Per kaart", charts: now.net.interfaces.map((i) => ({ title: i.speed ? `${i.name} · ${speed(i.speed)}` : i.name, unit: "bits", lines: [{ key: `net.${i.name}.down`, label: "↓" }, { key: `net.${i.name}.up`, label: "↑" }] })) }],
   }),
   schijf: (now) => ({
     title: "Schijfsnelheid", prefix: "disk.",
@@ -218,7 +219,7 @@ function containerSpec(now, name) {
     title: name, prefix: `ct.${name}.`,
     facts: (n) => { const x = (n.containers || []).find((y) => y.name === name) || c; return facts([["Status", x.status], ["Gezondheid", x.health], ["Herstarts", x.restarts], ["App", x.project], ["Dienst", x.service], ["Image", x.image]]); },
     sections: [{ charts: [gauge(`ct.${name}.cpu`, "Processor", "pct"), gauge(`ct.${name}.mem`, "Geheugen", "bytes"),
-      { title: "Netwerk", unit: "rate", lines: [{ key: `ct.${name}.rx`, label: "↓" }, { key: `ct.${name}.tx`, label: "↑" }] },
+      { title: "Netwerk", unit: "bits", lines: [{ key: `ct.${name}.rx`, label: "↓" }, { key: `ct.${name}.tx`, label: "↑" }] },
       { title: "Schijf", unit: "rate", lines: [{ key: `ct.${name}.read`, label: "Lezen" }, { key: `ct.${name}.write`, label: "Schrijven" }] }] }],
   };
 }

@@ -168,35 +168,62 @@ def test_meting_geeft_cijfers_en_geschiedenis(root):
     assert "cpu.core.0" not in monitor.history("mem")["series"]
 
 
-def test_containers_met_verbruik_en_status(root):
-    import json
-    rijen = [{"Names": "web-1", "ID": "aaa", "State": "running", "Status": "Up 2 hours (unhealthy)", "Image": "nginx", "Labels": "com.docker.compose.project=web,com.docker.compose.service=web"},
-             {"Names": "db-1", "ID": "bbb", "State": "restarting", "Status": "Restarting (1) 5 seconds ago", "Image": "pg", "Labels": ""},
-             {"Names": "oud-1", "ID": "ccc", "State": "exited", "Status": "Exited (0) 3 days ago", "Image": "x", "Labels": ""}]
-    stats = [{"Name": "web-1", "CPUPerc": "200.00%", "MemUsage": "100MiB / 8GiB", "NetIO": "1kB / 2kB", "BlockIO": "0B / 0B"}]
-    original = root.fake.docker
+def _stats(cpu, rx, tx, rd, wr, mem=100, cache=20):
+    return {"cpu_stats": {"cpu_usage": {"total_usage": cpu}}, "memory_stats": {"usage": mem, "stats": {"inactive_file": cache}},
+            "networks": {"eth0": {"rx_bytes": rx, "tx_bytes": tx}, "eth1": {"rx_bytes": 1, "tx_bytes": 1}},
+            "blkio_stats": {"io_service_bytes_recursive": [{"op": "read", "value": rd}, {"op": "Write", "value": wr}, {"op": "Sync", "value": 9}]}}
 
-    def docker(args):
-        if args[1] == "ps" and "--no-trunc" in args:
-            from glassos.core import run
-            return run.Result(0, "\n".join(json.dumps(r) for r in rijen))
-        if args[1] == "stats":
-            from glassos.core import run
-            return run.Result(0, "\n".join(json.dumps(s) for s in stats))
-        if args[1] == "inspect":
-            from glassos.core import run
-            return run.Result(0, "/web-1|0\n/db-1|7\n/oud-1|0")
-        return original(args)
-    root.fake.docker = docker
-    monitor._latest.pop("containers", None)
-    monitor._prev.pop("containers", None)
-    monitor._prev.pop("containers_time", None)
-    rows = {r["name"]: r for r in monitor.sample_containers().values()}
-    assert rows["web-1"]["health"] == "niet gezond" and rows["web-1"]["problem"] and rows["web-1"]["project"] == "web"
-    assert rows["web-1"]["cpu"] == pytest.approx(200 / (monitor.os.cpu_count() or 1), abs=0.01)
-    assert rows["web-1"]["mem"] == 100 * 1024 ** 2
-    assert rows["db-1"]["restarts"] == 7 and rows["db-1"]["problem"]
-    assert not rows["oud-1"]["problem"]
+
+def test_verbruik_uit_docker():
+    assert monitor.container_usage(_stats(5, 10, 20, 30, 40)) == {"cpu": 5, "mem": 80, "rx": 11, "tx": 21, "read": 30, "write": 40}
+    leeg = monitor.container_usage({"memory_stats": {}, "blkio_stats": {"io_service_bytes_recursive": None}})   # net gestopt
+    assert set(leeg.values()) == {0}
+
+
+def test_containers_met_verbruik_en_status(root, monkeypatch):
+    web = {"com.docker.compose.project": "web", "com.docker.compose.service": "web"}
+    rijen = [{"Id": "aaa", "Names": ["/web-1"], "State": "running", "Status": "Up 2 hours (unhealthy)", "Image": "nginx", "Labels": web},
+             {"Id": "bbb", "Names": ["/db-1"], "State": "restarting", "Status": "Restarting (1) 5 seconds ago", "Image": "pg", "Labels": {}},
+             {"Id": "ccc", "Names": ["/oud-1"], "State": "exited", "Status": "Exited (0) 3 days ago", "Image": "x", "Labels": None}]
+    klok, teller = [1000.0], [_stats(0, 5_000_000_000, 0, 0, 0)]
+
+    def docker(path):
+        if path.startswith("/containers/json"):
+            return rijen
+        if path.endswith("/json"):
+            return {"RestartCount": 7 if "bbb" in path else 0}
+        return teller[0]
+    root.fake.api = docker
+    monkeypatch.setattr(monitor.time, "monotonic", lambda: klok[0])
+    monitor._counters.clear()
+    monitor.sample_containers()
+    klok[0] += 10
+    cpus = monitor.os.cpu_count() or 1
+    # Een klein verschil op een grote teller moet zichtbaar zijn: 'docker stats' rondt dat weg.
+    teller[0] = _stats(int(10e9 * cpus / 4), 5_000_000_000 + 1500, 500, 100, 200)
+    rows = {r["name"]: r for r in monitor.sample_containers()}
+    assert rows["web-1"]["cpu"] == 25.0 and rows["web-1"]["rx"] == 150 and rows["web-1"]["net"] == 200
+    assert rows["web-1"]["read"] == 10 and rows["web-1"]["write"] == 20 and rows["web-1"]["mem"] == 80
+    assert rows["web-1"]["health"] == "niet gezond" and rows["web-1"]["project"] == "web"
+    assert rows["db-1"]["restarts"] == 7 and rows["oud-1"]["cpu"] == 0
     tekst = " ".join(f["tekst"] for f in monitor.findings())
     assert "db-1 herstart steeds" in tekst and "web-1 is niet gezond" in tekst and "oud-1" not in tekst
-    assert "ct.web-1.cpu" in monitor.history("ct.web-1.")["series"] and "ct.oud-1.cpu" in monitor.history("ct.")["series"]
+    assert "ct.web-1.cpu" in monitor.history("ct.web-1.")["series"]
+    # Een herstarte container begint weer bij nul: geen negatieve snelheid. Een verdwenen container laat niets achter.
+    klok[0] += 10
+    teller[0] = _stats(0, 0, 0, 0, 0)
+    assert monitor.sample_containers()[2]["net"] == 0
+    rijen.clear()
+    assert monitor.sample_containers() == [] and not monitor._counters
+
+
+def test_docker_antwoordt_niet(root, monkeypatch, tmp_path):
+    from glassos.apps import store
+    from glassos.core import dockerapi
+    from glassos.system import warnings
+    monkeypatch.setattr(dockerapi, "SOCKET", str(tmp_path / "geen.sock"))
+    root.fake.api = dockerapi.get
+    assert monitor.sample_containers() == [] and monitor._latest["docker"] is False
+    assert not warnings.current()                                   # zonder apps is Docker niet nodig
+    store.save("demo", "services:\n  a:\n    image: x\n")
+    assert [w["tekst"] for w in warnings.current()] == ["Docker antwoordt niet"]

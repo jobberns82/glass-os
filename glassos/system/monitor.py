@@ -1,12 +1,11 @@
 """Monitor: live cijfers met korte geschiedenis.
 
 Processor (ook per kern), geheugen, netwerk, schijfsnelheid, temperaturen, GPU,
-containers en processen. Alles komt uit /proc, /sys en docker en wordt alleen gelezen.
+containers en processen. Alles komt uit /proc, /sys en de Docker-socket en wordt alleen gelezen.
 Een achtergrondtaak meet elke 5 seconden en bewaart gemiddelden voor 5 minuten, 1 uur en 24 uur.
 Schijven worden hier nooit uitgelezen via SMART, zodat een slapende schijf niet wakker wordt.
 """
 import glob
-import json
 import os
 import pwd
 import re
@@ -37,6 +36,7 @@ _containers_lock = threading.Lock()
 _measuring = threading.Lock()   # twee metingen tegelijk geven verkeerde snelheden
 _series = {}
 _prev = {}
+_counters = {}               # container-id -> (tijd, tellers) van de vorige meting
 _latest = {}
 _processes = []
 _threads = []
@@ -373,77 +373,74 @@ def _sample():
             record(f"gpu.{gpu['index']}.{key}", gpu[field])
 
 
-def size_pair(text):
-    first, _, second = text.partition("/")
-    return metrics.size(first), metrics.size(second)
+def container_usage(stats):
+    """Tellers en geheugen uit het antwoord van Docker, geteld zoals 'docker stats' dat doet."""
+    mem = stats.get("memory_stats") or {}
+    detail = mem.get("stats") or {}
+    cache = detail.get("inactive_file", detail.get("total_inactive_file", 0))
+    disk = {"read": 0, "write": 0}
+    for row in (stats.get("blkio_stats") or {}).get("io_service_bytes_recursive") or []:
+        kind = row.get("op", "").lower()
+        if kind in disk:
+            disk[kind] += row.get("value", 0)
+    nets = (stats.get("networks") or {}).values()
+    return {"cpu": ((stats.get("cpu_stats") or {}).get("cpu_usage") or {}).get("total_usage", 0),
+            "mem": max(0, mem.get("usage", 0) - cache),
+            "rx": sum(n.get("rx_bytes", 0) for n in nets), "tx": sum(n.get("tx_bytes", 0) for n in nets), **disk}
+
+
+def container_row(item):
+    labels, status, state = item.get("Labels") or {}, item.get("Status", ""), item.get("State", "")
+    health = "niet gezond" if "(unhealthy)" in status else "gezond" if "(healthy)" in status else "starten" if "starting)" in status else ""
+    return {"name": (item.get("Names") or [item["Id"][:12]])[0].lstrip("/"), "project": labels.get("com.docker.compose.project", ""),
+            "service": labels.get("com.docker.compose.service", ""), "state": state, "status": status, "health": health,
+            "image": item.get("Image", ""), "restarts": 0, "cpu": 0.0, "mem": 0, "net": 0.0, "rx": 0.0, "tx": 0.0, "read": 0.0, "write": 0.0}
 
 
 def sample_containers():
-    """Alle containers met verbruik. Geeft None als docker niet antwoordt."""
+    """Eén meting van alle containers. Antwoordt Docker niet, dan is de lijst leeg en staat 'docker' op False."""
     with _containers_lock:
-        return _sample_containers()
+        try:
+            listing = run.api("/containers/json?all=1")
+        except Fout:
+            with _lock:
+                _latest.update(containers=[], docker=False)
+            return []
+        rows = [_measure_container(item) for item in listing]
+        rows.sort(key=lambda r: r["name"])
+        with _lock:
+            alive = {item["Id"] for item in listing}
+            for gone in [i for i in _counters if i not in alive]:
+                del _counters[gone]
+            _latest.update(containers=rows, docker=True)
+        return rows
 
 
-def _sample_containers():
+def _measure_container(item):
+    row = container_row(item)
+    if row["state"] not in ("running", "restarting"):
+        _counters.pop(item["Id"], None)
+        return row
+    try:
+        row["restarts"] = run.api(f"/containers/{item['Id']}/json").get("RestartCount", 0)
+        new = container_usage(run.api(f"/containers/{item['Id']}/stats?stream=false&one-shot=true"))
+    except Fout:
+        return row  # net gestopt of verwijderd
     now = time.monotonic()
-    listing = run.run(["docker", "ps", "-a", "--no-trunc", "--format", "{{json .}}"], timeout=30)
-    if not listing.ok:
-        return None
-    rows = {}
-    for line in listing.out.splitlines():
-        try:
-            item = json.loads(line)
-        except ValueError:
-            continue
-        labels = dict(part.split("=", 1) for part in item.get("Labels", "").split(",") if "=" in part)
-        status, state = item.get("Status", ""), item.get("State", "")
-        health = "niet gezond" if "(unhealthy)" in status else "gezond" if "(healthy)" in status else "starten" if "starting)" in status else ""
-        rows[item.get("Names", "")] = {
-            "name": item.get("Names", ""), "id": item.get("ID", ""), "project": labels.get("com.docker.compose.project", ""),
-            "service": labels.get("com.docker.compose.service", ""), "state": state, "status": status, "health": health,
-            "image": item.get("Image", ""), "restarts": 0, "problem": state == "restarting" or health == "niet gezond",
-            "cpu": 0.0, "mem": 0.0, "mem_limit": 0.0, "net": 0.0, "rx": 0.0, "tx": 0.0, "read": 0.0, "write": 0.0}
-    if rows:
-        counts = run.run(["docker", "inspect", "-f", "{{.Name}}|{{.RestartCount}}", *[r["id"] for r in rows.values() if r["id"]]], timeout=30)
-        for line in counts.out.splitlines() if counts.ok else []:
-            name, _, count = line.partition("|")
-            if name.lstrip("/") in rows and count.strip().isdigit():
-                rows[name.lstrip("/")]["restarts"] = int(count)
-    stats = run.run(["docker", "stats", "--no-stream", "--format", "{{json .}}"], timeout=30)
-    cpus = os.cpu_count() or 1
-    with _lock:
-        before = _prev.get("containers", {})
-        last = _prev.get("containers_time")
-        _prev["containers_time"] = now
-    seen = {}
-    for line in stats.out.splitlines() if stats.ok else []:
-        try:
-            item = json.loads(line)
-        except ValueError:
-            continue
-        row = rows.get(item.get("Name", ""))
-        if not row:
-            continue
-        rx, tx = size_pair(item.get("NetIO", ""))
-        rd, wr = size_pair(item.get("BlockIO", ""))
-        used, limit = size_pair(item.get("MemUsage", ""))
-        row["cpu"] = round(float((item.get("CPUPerc", "0").rstrip("%") or 0)) / cpus, 2)
-        row["mem"], row["mem_limit"] = used, limit
-        seen[row["name"]] = (rx, tx, rd, wr)
-        old = before.get(row["name"])
-        if old and last is not None:
-            span = max(now - last, 0.001)
-            row["rx"], row["tx"] = max(0.0, (rx - old[0]) / span), max(0.0, (tx - old[1]) / span)
-            row["read"], row["write"] = max(0.0, (rd - old[2]) / span), max(0.0, (wr - old[3]) / span)
-        row["net"] = row["rx"] + row["tx"]
-    with _lock:
-        _prev["containers"] = seen
-        repeat = max(1, min(6, round((now - last) / TICK))) if last is not None else CONTAINER_EVERY // TICK
-        _latest["containers"] = sorted(rows.values(), key=lambda r: r["name"])
-    for row in rows.values():
-        for key, field in (("cpu", "cpu"), ("mem", "mem"), ("rx", "rx"), ("tx", "tx"), ("read", "read"), ("write", "write")):
-            record(f"ct.{row['name']}.{key}", row[field], repeat)
-    return rows
+    last, old = _counters.get(item["Id"], (None, None))
+    _counters[item["Id"]] = (now, new)
+    row["mem"] = new["mem"]
+    if not old:
+        return row
+    span = max(now - last, 0.001)
+    row["cpu"] = round(max(0.0, 100 * (new["cpu"] - old["cpu"]) / (span * 1e9 * (os.cpu_count() or 1))), 2)
+    for key in ("rx", "tx", "read", "write"):
+        row[key] = max(0.0, (new[key] - old[key]) / span)
+    row["net"] = row["rx"] + row["tx"]
+    repeat = max(1, min(6, round(span / TICK)))  # een meting telt voor alle stappen sinds de vorige
+    for key in ("cpu", "mem", "rx", "tx", "read", "write"):
+        record(f"ct.{row['name']}.{key}", row[key], repeat)
+    return row
 
 
 def prune():
@@ -474,13 +471,15 @@ def _host_loop():
 
 
 def _container_loop():
+    pause = 1.0  # snel een tweede meting, want snelheden zijn verschillen
     while True:
         started = time.monotonic()
         try:
             sample_containers()
         except Exception as error:
             warn(repr(error))
-        time.sleep(max(1.0, CONTAINER_EVERY - (time.monotonic() - started)))
+        time.sleep(max(1.0, pause - (time.monotonic() - started)))
+        pause = CONTAINER_EVERY
 
 
 def start():
@@ -513,6 +512,15 @@ def snapshot():
         data = dict(_latest)
         data["spark"] = {key: list(_series[key].rings[0]) for key in SPARK if key in _series}
     return data
+
+
+def brief():
+    """De kerncijfers voor het dashboard, met het verloop van de laatste minuten."""
+    data = snapshot()
+    cpu, mem, net = data["cpu"], data["mem"], data["net"]
+    return {"cpu": cpu["total"], "threads": cpu["count"], "load": cpu["load"][0], "mem_total": mem["total"], "mem_used": mem["used"],
+            "mem": mem["percent"], "down": net["down"], "up": net["up"], "uptime": data["uptime"], "address": info()["address"],
+            "spark": {key: data["spark"].get(key, []) for key in ("cpu", "mem.pct", "net.down", "net.up")}}
 
 
 def processes():
@@ -561,7 +569,7 @@ def findings():
         found.append({"tekst": f"Het geheugen is bijna vol ({mem:.0f}%)", "link": "#/monitor/mem"})
     for item in data.get("containers") or []:
         if item["state"] == "restarting":
-            found.append({"tekst": f"{item['name']} herstart steeds", "link": f"#/monitor/container/{item['name']}"})
+            found.append({"tekst": f"{item['name']} herstart steeds", "herstart": item["project"], "link": f"#/monitor/container/{item['name']}"})
         elif item["health"] == "niet gezond":
             found.append({"tekst": f"{item['name']} is niet gezond", "link": f"#/monitor/container/{item['name']}"})
     return found
@@ -594,11 +602,14 @@ def info():
             model = line.split(":", 1)[1].strip()
             break
     boot = time.time() - (number(read(f"{PROC}/uptime").split(" ")[0].split(".")[0]) or 0)
-    docker = run.run(["docker", "version", "--format", "{{.Server.Version}}"], timeout=10)
+    try:
+        docker = run.api("/version").get("Version", "")
+    except Fout:
+        docker = ""
     uname = os.uname()
     data = {"host": socket.gethostname(), "system": release.get("PRETTY_NAME", "").strip('"'), "kernel": uname.release, "arch": uname.machine,
             "cpu": model, "cpus": os.cpu_count() or 1, "mem": memory(parse_meminfo(read(f"{PROC}/meminfo")))["total"],
-            "boot": boot, "docker": docker.out.strip() if docker.ok else "", "version": paths.version(), "address": metrics.address(), **hardware()}
+            "boot": boot, "docker": docker, "version": paths.version(), "address": metrics.address(), **hardware()}
     _cache["info"] = (time.time(), data)
     return data
 

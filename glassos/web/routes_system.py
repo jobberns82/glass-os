@@ -3,7 +3,7 @@ import json
 import socket
 import time
 from .server import COOKIE, Raw, route
-from ..apps import actions, appdata, backup, images
+from ..apps import actions, appdata, backup, images, store as apps
 from ..core import jobs, log, paths, store
 from ..core.errors import Fout
 from ..system import (auth, files, metrics, monitor, packages, push, selfupdate, settings, shares, users, warnings)
@@ -29,9 +29,9 @@ def logout(request):
 
 @route("GET", "/api/dashboard")
 def dashboard(request):
-    apps = actions.overview()
-    return {"live": metrics.live(), "storage": metrics.storage(warnings.mounts()),
-            "apps": [{k: a[k] for k in ("name", "title", "url", "port", "logo", "state")} for a in apps]}
+    found = actions.overview()
+    return {"live": monitor.brief(), "storage": metrics.storage(warnings.mounts()),
+            "apps": [{k: a[k] for k in ("name", "title", "url", "port", "logo", "state")} for a in found]}
 
 
 @route("GET", "/api/warnings")
@@ -51,9 +51,11 @@ def attention():
     if time.time() - _attention["time"] > 30:
         try:
             _attention.update(time=time.time(), items=warnings.current())
-        except Exception:
+        except Exception as error:
             _attention["time"] = time.time()
-    return monitor.findings() + _attention["items"]
+            monitor.warn(repr(error))
+    known = set(apps.names())  # een herstartende container van een app staat al bij de waarschuwingen
+    return [f for f in monitor.findings() if f.get("herstart") not in known] + _attention["items"]
 
 
 @route("GET", "/api/monitor")
@@ -166,12 +168,12 @@ def updates(request):
         own = {"current": paths.version(), "new": None, "older": [],
                "previous": store.config().get("vorige_versie"), "problem": str(error)}
     job = jobs.get("apt")
-    apps = []
+    found = []
     for a in actions.overview():
         if a["update"]:
             work = jobs.get(f"app:{a['name']}")
-            apps.append({**{k: a[k] for k in ("name", "title", "logo", "versie")}, "job": work.view() if work else None})
-    return {"glassos": own, "system": packages.upgradable(), "apps": apps, "job": job.view() if job else None}
+            found.append({**{k: a[k] for k in ("name", "title", "logo", "versie")}, "job": work.view() if work else None})
+    return {"glassos": own, "system": packages.upgradable(), "apps": found, "job": job.view() if job else None}
 
 
 @route("POST", "/api/updates/glassos")

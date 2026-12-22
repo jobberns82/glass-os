@@ -253,6 +253,13 @@ def wait_for_docker(mountpoint):
     run.run(["systemctl", "daemon-reload"])
 
 
+def _start_again(names):
+    """Afkoppelen ging niet door: zet de gestopte apps weer aan."""
+    for name in names:
+        if store.meta(name).get("actief", True):
+            run.run(actions.command(name, "start"), env=actions.env(name))
+
+
 @exclusive
 def unmount(job, mountpoint, stop_apps=False):
     disk, part = next(((d, p) for d in info.disks() for p in d["parts"] if mountpoint in p["mounts"]), (None, None))
@@ -266,17 +273,19 @@ def unmount(job, mountpoint, stop_apps=False):
         stop = store.names()
     if stop and not stop_apps:
         raise Fout("Deze schijf wordt gebruikt door: " + ", ".join(stop))
-    for name in stop:
-        actions.compose(job, name, "stop")
+    try:
+        for name in stop:
+            actions.compose(job, name, "stop")
+    except Fout:
+        _start_again(stop)
+        raise
     for share in used["shares"]:
         run.run(["smbcontrol", "smbd", "close-share", share])
     job.line(f"$ umount {mountpoint}")
     result = run.run(["umount", str(paths.p(mountpoint))], timeout=120)
     if not result.ok:
         busy = usage.processes(mountpoint)
-        for name in stop:
-            if store.meta(name).get("actief", True):
-                run.run(actions.command(name, "start"), env=actions.env(name))
+        _start_again(stop)
         raise Fout("Afkoppelen lukt niet. " + (
             "Nog in gebruik door: " + ", ".join(busy) if busy else (result.err or "").strip()))
     log.add("schijf", f"{mountpoint} afgekoppeld")

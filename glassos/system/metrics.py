@@ -1,51 +1,6 @@
-"""Live metingen voor het dashboard en eenheden voor de monitor."""
+"""Netwerkadres en gebruikte opslag."""
 import os
-import time
 from ..core import run
-
-_previous = {}
-
-
-def _cpu():
-    with open("/proc/stat") as handle:
-        values = [int(v) for v in handle.readline().split()[1:]]
-    return sum(values), values[3] + values[4]
-
-
-def _network():
-    received = sent = 0
-    with open("/proc/net/dev") as handle:
-        for line in handle.readlines()[2:]:
-            name, data = line.split(":", 1)
-            if name.strip().startswith(("lo", "veth", "br-", "docker", "virbr")):
-                continue
-            fields = data.split()
-            received, sent = received + int(fields[0]), sent + int(fields[8])
-    return received, sent
-
-
-def live():
-    total, idle = _cpu()
-    received, sent = _network()
-    now = time.monotonic()
-    old = _previous.get("live")
-    _previous["live"] = (now, total, idle, received, sent)
-    cpu = down = up = 0
-    if old:
-        span = max(now - old[0], 0.001)
-        if total > old[1]:
-            cpu = 100 * (1 - (idle - old[2]) / (total - old[1]))
-        down, up = (received - old[3]) / span, (sent - old[4]) / span
-    memory = {}
-    with open("/proc/meminfo") as handle:
-        for line in handle:
-            key, value = line.split(":")
-            memory[key] = int(value.split()[0]) * 1024
-    with open("/proc/uptime") as handle:
-        uptime = float(handle.read().split()[0])
-    return {"cpu": round(max(0, min(cpu, 100)), 1), "cores": os.cpu_count(), "load": os.getloadavg()[0],
-            "mem_total": memory["MemTotal"], "mem_used": memory["MemTotal"] - memory["MemAvailable"],
-            "down": max(0, down), "up": max(0, up), "uptime": uptime, "address": address()}
 
 
 def address():
@@ -67,16 +22,3 @@ def storage(mounts):
             result.append({"name": label, "total": total, "used": used,
                            "percent": round(100 * used / (used + free), 1) if used + free else 0})
     return result
-
-
-_UNITS = {"b": 1, "kb": 1e3, "mb": 1e6, "gb": 1e9, "tb": 1e12,
-          "kib": 1024, "mib": 1024**2, "gib": 1024**3, "tib": 1024**4}
-
-
-def size(text):
-    text = text.strip().lower()
-    number = text.rstrip("kmgtib")
-    try:
-        return float(number) * _UNITS.get(text[len(number):], 1)
-    except ValueError:
-        return 0

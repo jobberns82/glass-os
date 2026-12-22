@@ -38,8 +38,11 @@ export default async function updates(page) {
   async function draw(fresh) {
     const data = await api(`/api/updates${fresh ? "?fresh=1" : ""}`);
     const g = data.glassos;
+    const was = busy;
     busy = data.job?.status === "bezig";
-    notes.replaceChildren(jobNote(data.job) || "");
+    // Klaar is een korte melding; alleen bezig en mislukt blijven staan.
+    if (was && data.job?.status === "klaar") toast(`${data.job.titel}: klaar`);
+    notes.replaceChildren(data.job && data.job.status !== "klaar" ? jobNote(data.job) : "");
     const older = h("select", { style: "width:auto", "aria-label": "Oudere versie" }, g.older.map((v) => h("option", { value: v }, v)));
     if (g.previous) older.value = g.previous;
     own.replaceChildren(h("h2", {}, "glassOS"), h("div", { class: "rows" },

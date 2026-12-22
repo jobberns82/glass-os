@@ -22,9 +22,9 @@ def watch():
                 if not appdata.available(meta):
                     waiting.add(name)
                 elif name in waiting and not jobs.busy(f"app:{name}"):
-                    waiting.discard(name)
                     if meta.get("actief", True):
                         actions.action(name, "start")
+                    waiting.discard(name)  # pas na het starten: lukt dat niet, dan volgt een nieuwe poging
             sleep.keep()
             push.tick()
             if time.time() - last_check > CHECK_EVERY and not jobs.busy("app-updates"):

@@ -316,6 +316,7 @@ def test_monitor_overzicht_en_grafieken(page):
     page.goto(page.base + "#/monitor")
     page.wait_for_selector(".mtile")
     assert page.locator(".mtile").count() >= 4 and page.locator(".strip dt").count() >= 6
+    assert "bit/s" in page.locator(".mtile", has_text="Netwerk").locator(".big").inner_text()
     maten = page.eval_on_selector_all(".mtile", "els => els.map(e => Math.round(e.getBoundingClientRect().height))")
     assert len(set(maten)) == 1, maten                              # alle tegels even hoog
     page.wait_for_selector(".containers a.mrow")
@@ -354,3 +355,14 @@ def test_monitor_past_op_elk_scherm(page):
             page.wait_for_selector("main h1")
             page.wait_for_timeout(400)
             assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), (width, name)
+
+
+def test_zoeken_naar_updates_laat_geen_melding_staan(page):
+    sign_in(page)
+    page.goto(page.base + "#/updates")
+    page.click("button:has-text('Zoeken')")
+    page.wait_for_timeout(4000)
+    assert not page.locator("main .panel, main div", has_text="Zoeken naar systeemupdates").count()
+    page.goto(page.base + "#/monitor")
+    page.click(".status")                                          # niets aan de hand: ook geen leeg vak
+    assert page.locator(".mtiles").count() == 1 and not page.locator(".rows:visible:empty").count()

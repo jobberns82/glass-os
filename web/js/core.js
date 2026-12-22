@@ -127,6 +127,13 @@ export function menu(anchor, items) {
   }));
 }
 
+// Netwerksnelheid: bytes per seconde in, getoond in bits per seconde.
+export const bits = (n) => {
+  const units = ["bit/s", "kbit/s", "Mbit/s", "Gbit/s"];
+  let value = n * 8, i = 0;
+  while (value >= 999.5 && i < units.length - 1) { value /= 1000; i++; }
+  return `${value.toLocaleString("nl-NL", { maximumFractionDigits: i && value < 10 ? 1 : 0 })} ${units[i]}`;
+};
 export const bytes = (n) => {
   const units = ["B", "kB", "MB", "GB", "TB"];
   let i = 0;
@@ -139,7 +146,8 @@ export const meter = (percent) => h("div", { class: "meter" }, h("i", { class: p
 export function every(page, ms, work) {
   const tick = async () => {
     if (!page.isConnected) return;
-    try { await work(); } catch (e) { /* volgende ronde opnieuw */ }
+    // Een tabblad op de achtergrond hoeft niets te verversen.
+    try { if (!document.hidden) await work(); } catch (e) { /* volgende ronde opnieuw */ }
     setTimeout(tick, ms);
   };
   setTimeout(tick, ms);

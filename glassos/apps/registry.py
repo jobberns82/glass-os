@@ -2,6 +2,7 @@
 
 Zo werken ook Docker zelf en de gangbare updatecontroles: alleen de digest van het manifest onder de tag wordt
 vergeleken met de digest van het image dat draait. Een controle kost daardoor één klein verzoek per image."""
+import http.client
 import json
 import platform
 import re
@@ -36,15 +37,17 @@ def parse(image):
     return host, repo, tag
 
 
-def fetch(url, method="GET", headers=None):
+def fetch(url, method="GET", token=""):
     """(status, headers, body). Aparte functie zodat tests geen netwerk nodig hebben."""
-    request = urllib.request.Request(url, method=method, headers={"User-Agent": "glassOS", **(headers or {})})
+    request = urllib.request.Request(url, method=method, headers={"User-Agent": "glassOS", "Accept": ACCEPT})
+    if token:  # niet meesturen bij een doorverwijzing: de opslag erachter weigert een vreemde sleutel
+        request.add_unredirected_header("Authorization", f"Bearer {token}")
     try:
         with urllib.request.urlopen(request, timeout=TIMEOUT) as response:  # noqa: S310 (https of lokaal, zie _url)
             return response.status, {k.lower(): v for k, v in response.headers.items()}, response.read(2 * 1024 * 1024)
     except urllib.error.HTTPError as error:
         return error.code, {k.lower(): v for k, v in error.headers.items()}, b""
-    except (urllib.error.URLError, OSError) as error:
+    except (OSError, http.client.HTTPException) as error:
         raise Onbereikbaar(str(error)) from None
 
 
@@ -66,17 +69,17 @@ def _token(challenge, repo):
     status, _, body = fetch(f"{fields['realm']}?{query}")
     if status != 200:
         raise Onbereikbaar("geen toegang tot de registry, mogelijk een privé-image")
-    data = json.loads(body or b"{}")
-    return data.get("token") or data.get("access_token") or ""
+    try:
+        data = json.loads(body)
+        return data.get("token") or data["access_token"]
+    except (ValueError, KeyError, AttributeError):
+        raise Onbereikbaar("de registry gaf geen toegangssleutel") from None
 
 
 def _get(host, repo, kind, what, method="GET"):
     url, token = _url(host, repo, kind, what), ""
     for _ in range(2):
-        headers = {"Accept": ACCEPT}
-        if token:
-            headers["Authorization"] = f"Bearer {token}"
-        status, answer, body = fetch(url, method, headers)
+        status, answer, body = fetch(url, method, token)
         if status == 401 and not token:
             token = _token(answer.get("www-authenticate", ""), repo)
             continue

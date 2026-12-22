@@ -162,6 +162,3 @@ def restore(data):
                 skipped.append(f"{label}: {error}")
     log.add("back-up", f"Back-up teruggezet: {len(done)} onderdelen, {len(skipped)} overgeslagen")
     return {"done": done, "skipped": skipped}
-
-
-# ---------- automatisch en terugzetten uit een bestand op een schijf ----------

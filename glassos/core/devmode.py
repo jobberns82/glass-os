@@ -120,6 +120,15 @@ class Fake(run.Runner):
             return run.Result(0, "voorbeeldlog: dienst gestart\n")
         return run.Result(0, "")
 
+    def api(self, path):
+        if path == "/version":
+            return {"Version": "0-nagebootst"}
+        if path.startswith("/containers/json"):
+            return [{"Id": f"{app}-{s}", "Names": [f"/{app}-{s}-1"], "Image": s, "State": "running", "Status": "Up 2 minutes",
+                     "Labels": {"com.docker.compose.project": app, "com.docker.compose.service": s}}
+                    for app, services in self.containers.items() for s in services]
+        return {}
+
     real_compose = False
 
     def stream(self, args, on_line, env=None, cwd=None):

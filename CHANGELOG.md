@@ -1,5 +1,18 @@
 # Wijzigingen
 
+## 1.12.0
+Controleronde over Docker, schijven en de Monitor.
+- Monitor: netwerk, lezen en schrijven per container worden nu exact gemeten. Kleine snelheden stonden eerst op 0, omdat Docker die tellers afgerond doorgaf.
+- Monitor: de meting van containers is veel lichter en belast de server niet meer met losse programma's.
+- Netwerksnelheden staan overal in bits per seconde (kbit/s, Mbit/s). Schijfsnelheden blijven in bytes.
+- Dashboard: gebruikt dezelfde metingen als de Monitor. De grafieken zijn daardoor meteen gevuld.
+- Waarschuwing als Docker niet antwoordt en als een container niet kon starten. Een container die steeds herstart staat er niet meer dubbel.
+- Updates: het versienummer van een nieuwe image wordt nu ook gevonden bij registries die doorverwijzen naar hun opslag.
+- Schijf afkoppelen: lukt het stoppen van een app niet, dan gaan de al gestopte apps weer aan.
+- Apps wachten op hun schijf: mislukt de start, dan volgt een nieuwe poging.
+- Updates: de regel "Zoeken naar systeemupdates: klaar" blijft niet meer staan. De pagina is ook lichter voor de server.
+- Een tabblad op de achtergrond ververst niet meer.
+
 ## 1.11.2
 - Monitor: alle tegels zijn even groot, drie per rij. De gegevens van de server staan in een smalle strook erboven.
 - Monitor: de belasting per kern staat naast het totaal in de tegel Processor.

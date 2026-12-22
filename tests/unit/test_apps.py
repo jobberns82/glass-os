@@ -237,7 +237,7 @@ def _register(monkeypatch, root, local_digests, remote, label="1.1.0"):
             return run.Result(0, json.dumps([f"nginx@{d}" for d in local_digests]) + f" {label}")
         return original(args)
 
-    def fetch(url, method="GET", headers=None):
+    def fetch(url, method="GET", token=""):
         if method == "HEAD":
             return 200, {"docker-content-digest": remote}, b""
         if "/manifests/" in url:
@@ -278,3 +278,48 @@ def test_image_verwijzingen_lezen():
     assert parse("ghcr.io/jobberns82/files:latest") == ("ghcr.io", "jobberns82/files", "latest")
     assert parse("localhost:5000/app") == ("localhost:5000", "app", "latest")
     assert parse("nginx@sha256:abc") is None and parse("sha256:abc") is None
+
+
+def test_sleutel_gaat_niet_mee_bij_doorverwijzing(monkeypatch):
+    """Registries sturen een image-onderdeel door naar opslag, en die weigert een vreemde sleutel."""
+    import threading
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+    from glassos.apps import registry
+    gezien = {}
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            gezien[self.path] = self.headers.get("Authorization")
+            self.send_response(302 if self.path == "/blob" else 200)
+            if self.path == "/blob":
+                self.send_header("Location", "/opslag")
+            self.end_headers()
+
+        def log_message(self, *args):
+            pass
+    server = HTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    monkeypatch.setenv("no_proxy", "127.0.0.1")
+    assert registry.fetch(f"http://127.0.0.1:{server.server_port}/blob", token="geheim")[0] == 200
+    server.shutdown()
+    assert gezien == {"/blob": "Bearer geheim", "/opslag": None}
+
+
+def test_verwijderde_app_laat_geen_map_achter(root):
+    from glassos.apps import store
+    store.save("weg", "services: {}")
+    store.delete("weg")
+    store.set_meta("weg", update=True)                              # een updatecontrole die net te laat klaar is
+    assert not store.folder("weg").exists()
+
+
+def test_waarschuwing_bij_container_die_niet_start(root):
+    import json
+    from glassos.apps import store
+    from glassos.core import run
+    from glassos.system import warnings
+    store.save("demo", "services:\n  a:\n    image: x\n")
+    rij = {"Names": "demo-a-1", "State": "created", "Status": "Created", "Image": "x",
+           "Labels": "com.docker.compose.project=demo,com.docker.compose.service=a"}
+    root.fake.docker = lambda args: run.Result(0, json.dumps(rij) if args[1] == "ps" else "")
+    assert [w["tekst"] for w in warnings.current()] == ["demo: container a is niet gestart"]

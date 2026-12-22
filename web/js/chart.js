@@ -1,5 +1,5 @@
 // Grafieken voor de monitor: kleine lijn voor in een tegel en een grafiek met uitlezing bij aanwijzen.
-import { h, bytes } from "./core.js";
+import { h, bits, bytes } from "./core.js";
 
 const NS = "http://www.w3.org/2000/svg";
 const svg = (tag, attrs = {}) => {
@@ -12,6 +12,7 @@ const number = (n, digits = 0) => n.toLocaleString("nl-NL", { maximumFractionDig
 export const FORMAT = {
   pct: (n) => `${number(n, n < 10 ? 1 : 0)}%`,
   bytes: (n) => bytes(n),
+  bits: (n) => bits(n),
   rate: (n) => `${bytes(n)}/s`,
   temp: (n) => `${number(n)} °C`,
   mhz: (n) => (n >= 1000 ? `${number(n / 1000, 2)} GHz` : `${number(n)} MHz`),
@@ -71,7 +72,8 @@ export function chart({ title, unit, lines, max, small = false }) {
   const values = (line) => data.series[line.key]?.[data.range] || [];
   function draw() {
     const all = lines.flatMap(values);
-    const limit = max || nice(Math.max(...all, 0) * 1.05);
+    const factor = unit === "bits" ? 8 : 1;                       // ronde as in de getoonde eenheid
+    const limit = max || nice(Math.max(...all, 0) * 1.05 * factor) / factor;
     top.textContent = format(limit);
     picture.replaceChildren(...grid);
     lines.forEach((line, index) => {
