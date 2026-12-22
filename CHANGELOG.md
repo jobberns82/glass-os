@@ -1,5 +1,10 @@
 # Wijzigingen
 
+## 1.11.2
+- Monitor: alle tegels zijn even groot, drie per rij. De gegevens van de server staan in een smalle strook erboven.
+- Monitor: de belasting per kern staat naast het totaal in de tegel Processor.
+- Monitor: het zoekveld bij Processen past weer op een telefoon.
+
 ## 1.11.1
 - Monitor: de processen van het systeem staan achter een knop, zodat de lijst alleen laat zien wat van gebruikers is.
 - Monitor: een tegel Systeem met besturingssysteem, kernel, processor, geheugen, moederbord en BIOS (als de server die gegevens deelt). De infoknop is daardoor vervallen.

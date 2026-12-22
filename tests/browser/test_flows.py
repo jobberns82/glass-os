@@ -315,7 +315,9 @@ def test_monitor_overzicht_en_grafieken(page):
     monitor.sample_containers()
     page.goto(page.base + "#/monitor")
     page.wait_for_selector(".mtile")
-    assert page.locator(".mtile").count() >= 5 and page.locator(".mtile.sys").count() == 1
+    assert page.locator(".mtile").count() >= 4 and page.locator(".strip dt").count() >= 6
+    maten = page.eval_on_selector_all(".mtile", "els => els.map(e => Math.round(e.getBoundingClientRect().height))")
+    assert len(set(maten)) == 1, maten                              # alle tegels even hoog
     page.wait_for_selector(".containers a.mrow")
     assert page.locator(".containers a.mrow").count() == 2
     voor = page.locator(".processes .mrow").count()                # systeemprocessen staan achter een knop

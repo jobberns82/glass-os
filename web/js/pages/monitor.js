@@ -15,11 +15,11 @@ let showSystem = false;
 
 // --- Overzicht ---
 
-function tile(href, title, aside, big, picture, details, extra) {
+function tile(href, title, aside, big, picture, details, beside) {
   return h("a", { class: "panel glass mtile", href },
     h("div", { class: "mt-head" }, h("h2", {}, title), span("small soft", aside)),
-    h("div", { class: `big${Array.isArray(big) ? " two" : ""}` }, big), picture,
-    h("div", { class: "small soft details" }, details.filter(Boolean).map((d) => span("", d))), extra);
+    h("div", { class: `big${Array.isArray(big) ? " two" : ""}` }, big, beside), picture,
+    h("div", { class: "small soft details" }, details.filter(Boolean).map((d) => span("", d))));
 }
 
 function tiles(now) {
@@ -29,7 +29,7 @@ function tiles(now) {
   const cores = cpu.cores.length ? h("div", { class: "cores" }, cpu.cores.slice(0, 64).map((v, i) =>
     h("i", { title: `Kern ${i + 1}: ${pct(v)}` }, h("b", { style: `height:${Math.max(v, 2)}%` })))) : null;
   const list = [
-    tile("#/monitor/cpu", "Processor", `${cpu.count} kernen`, pct(cpu.total), spark([s.cpu || []], { max: 100 }),
+    tile("#/monitor/cpu", "Processor", `${cpu.count} threads`, pct(cpu.total), spark([s.cpu || []], { max: 100 }),
       [cpu.freq ? FORMAT.mhz(cpu.freq) : null, cpu.temp != null ? FORMAT.temp(cpu.temp) : null, `iowait ${pct(cpu.iowait)}`, `belasting ${FORMAT.load(cpu.load[0])}`], cores),
     tile("#/monitor/mem", "Geheugen", bytes(mem.total), pct(mem.percent), spark([s["mem.pct"] || []], { max: 100 }),
       [`${bytes(mem.used)} in gebruik`, `cache ${bytes(mem.cached)}`, mem.swap_total ? `swap ${bytes(mem.swap_used)} van ${bytes(mem.swap_total)}` : null]),
@@ -37,7 +37,7 @@ function tiles(now) {
       [span("c1", "↓ ", rate(net.down)), span("c2", "↑ ", rate(net.up))], spark([s["net.down"] || [], s["net.up"] || []]),
       net.interfaces.slice(0, 2).map((i) => `${i.name}${i.speed ? ` · ${speed(i.speed)}` : ""}`)),
     tile("#/monitor/schijf", "Schijfsnelheid", `${disk.devices.length} ${disk.devices.length === 1 ? "schijf" : "schijven"}`,
-      [span("c1", "lezen ", rate(disk.read)), span("c2", "schrijven ", rate(disk.write))], spark([s["disk.read"] || [], s["disk.write"] || []]),
+      [span("c1", span("unit", "lezen "), rate(disk.read)), span("c2", span("unit", "schrijven "), rate(disk.write))], spark([s["disk.read"] || [], s["disk.write"] || []]),
       disk.devices.slice().sort((a, b) => b.busy - a.busy).slice(0, 2).map((d) => `${d.name} ${pct(d.busy)} bezet`)),
   ];
   if (hot.length) {
@@ -77,22 +77,26 @@ function stateOf(c) {
   return ["", c.state === "paused" ? "gepauzeerd" : "gestopt"];
 }
 
+// Strook met vaste gegevens van de server. Lange namen worden ingekort; de volledige staat in de tooltip.
 function system(now) {
   const i = now.info;
-  return h("div", { class: "panel glass mtile sys" }, h("div", { class: "mt-head" }, h("h2", {}, "Systeem"), span("small soft", i.host)),
-    facts([["Systeem", i.system], ["Kernel", `${i.kernel} · ${i.arch}`], ["Processor", `${i.cpu} · ${i.cpus} threads`], ["Geheugen", bytes(i.mem)],
-      ["Moederbord", i.board || i.product], ["BIOS", i.bios], ["Aan sinds", `${new Date(i.boot * 1000).toLocaleDateString("nl-NL", { day: "numeric", month: "short" })} (${ago(now.uptime)})`],
-      ["Netwerkadres", i.address], ["Docker", i.docker], ["glassOS", i.version]]));
+  const cpu = i.cpu.replace(/\((R|TM)\)/gi, "").replace(/ (with|w\/) .*$/i, "").replace(/ CPU| Processor/g, "").replace(/\s+/g, " ").trim();
+  const bios = i.bios.replace(/(\d\d)\/(\d\d)\/(\d{4})/, "$2-$1-$3");
+  const since = new Date(i.boot * 1000).toLocaleDateString("nl-NL", { day: "numeric", month: "short" });
+  const rows = [["Naam", i.host], ["Systeem", i.system], ["Processor", cpu, i.cpu], ["Moederbord", i.board || i.product], ["BIOS", bios],
+    ["Netwerkadres", i.address], ["Kernel", i.kernel, `${i.kernel} · ${i.arch}`], ["Docker", i.docker], ["glassOS", i.version], ["Aan sinds", `${since} (${ago(now.uptime)})`]];
+  return rows.filter((row) => row[1]).map(([label, value, full]) => h("div", {}, h("dt", {}, label), h("dd", { class: "cut", title: full || value }, value)));
 }
 
 function overview(page) {
   const status = h("button", { type: "button", class: "status" });
   const statusList = h("div", { class: "panel glass rows", hidden: true });
   status.onclick = () => { statusList.hidden = !statusList.hidden; };
+  const systemBox = h("dl", { class: "panel glass strip" });
   const tilesBox = h("div", { class: "mtiles" });
   const containersBox = h("div", { class: "panel glass mlist containers" });
   const processBox = h("div", { class: "panel glass mlist processes" });
-  page.append(h("div", { class: "head" }, h("h1", {}, "Monitor"), h("div", { class: "grow statusbox" }, status)), statusList, tilesBox, containersBox, processBox);
+  page.append(h("div", { class: "head" }, h("h1", {}, "Monitor"), h("div", { class: "grow statusbox" }, status)), statusList, systemBox, tilesBox, containersBox, processBox);
 
   // Containers
   let containers = [];
@@ -142,7 +146,8 @@ function overview(page) {
     status.replaceChildren(h("span", { class: `dot ${items.length ? "deels" : "aan"}` }), span("", items.length ? `${items[0].tekst}${items.length > 1 ? ` en ${items.length - 1} meer` : ""}` : "Alles in orde"));
     statusList.replaceChildren(...items.map((i) => h("a", { class: "row", href: i.link }, h("span", { class: "dot deels" }, ""), h("span", { class: "grow" }, i.tekst), span("link", "Bekijken"))));
     if (!items.length) statusList.hidden = true;
-    tilesBox.replaceChildren(...tiles(now), system(now));
+    systemBox.replaceChildren(...system(now));
+    tilesBox.replaceChildren(...tiles(now));
     containers = now.containers || [];
     drawContainers();
   }
