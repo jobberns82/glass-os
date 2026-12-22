@@ -290,3 +290,18 @@ def test_fout_in_venster_is_zichtbaar(page):
     # De rest van de pagina is tijdens een venster inert; de melding moet dus zelf bovenaan de laag staan.
     assert page.evaluate("document.getElementById('toasts').matches(':popover-open')")
     assert toast.is_visible()
+
+
+def test_mobiel_geen_overlap_en_geen_lege_ruimte(page):
+    page.set_viewport_size({"width": 390, "height": 800})
+    sign_in(page)
+    page.goto(page.base + "#/schijven")
+    page.locator("main a[href*='#/schijven/']").nth(1).click()
+    page.wait_for_selector(".rows")
+    page.evaluate("""() => { document.querySelector('.rows').innerHTML = `<div class="row stack"><span class="grow"><b>sdd</b><div class="small soft">btrfs · 4 TB · /mnt/Data · 1,2 TB in gebruik · 100.109+ bestanden</div></span><a class="btn">Inhoud</a><button class="btn">Als appdata gebruiken</button><button class="btn">Afkoppelen</button></div>`; }""")
+    text, button = page.locator(".row.stack .grow").bounding_box(), page.locator(".row.stack .btn").first.bounding_box()
+    assert button["y"] >= text["y"] + text["height"] - 1  # knoppen onder de tekst, niet erdoorheen
+    page.goto(page.base + "#/instellingen")
+    page.wait_for_selector(".grid.cards .panel")
+    heights = page.evaluate("[...document.querySelectorAll('.grid.cards > .panel')].map(p => Math.round(p.getBoundingClientRect().height))")
+    assert len(set(heights)) > 1  # elk vak zo hoog als zijn inhoud

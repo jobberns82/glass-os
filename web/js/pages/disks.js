@@ -54,7 +54,7 @@ async function detail(page, name) {
         button("Als appdata gebruiken", () => appdata(mount, draw)),
         button("Afkoppelen", () => unmount(mount, data.users, start)));
       if (!d.system && !mount && p.fstype) controls.push(button("Aankoppelen", () => mountDialog(p, start), "primary"));
-      return h("div", { class: "row" },
+      return h("div", { class: "row stack" },
         h("span", { class: "grow" }, h("b", {}, p.label || p.name), h("div", { class: "small soft" },
           [p.fstype || "geen bestandssysteem", bytes(p.size), mount, p.used ? `${bytes(p.used)} in gebruik` : "", p.files !== undefined ? (p.known ? `${p.files.toLocaleString("nl-NL")}${p.files >= 100000 ? "+" : ""} bestanden` : "inhoud onbekend") : ""].filter(Boolean).join(" · "))),
         mount ? h("a", { class: "btn", href: `#/bestanden/${encodeURIComponent(mount)}` }, "Inhoud") : null, controls);

@@ -1,5 +1,8 @@
 # Wijzigingen
 
+## 1.9.3
+- Mobiele weergave: op de schijfpagina staan de knoppen van een partitie onder de tekst in plaats van erdoorheen, en op Instellingen hebben vakken geen lege ruimte meer.
+
 ## 1.9.2
 - Zoeken naar app-updates controleert vier apps tegelijk in plaats van één voor één, zodat updates veel eerder verschijnen.
 
