@@ -1,11 +1,12 @@
 """Routes voor login, dashboard, gebruikers, shares, updates en de rest."""
 import json
 import socket
+import time
 from .server import COOKIE, Raw, route
 from ..apps import actions, appdata, backup, images
 from ..core import jobs, log, paths, store
 from ..core.errors import Fout
-from ..system import (auth, files, metrics, packages, push, selfupdate, settings, shares, users, warnings)
+from ..system import (auth, files, metrics, monitor, packages, push, selfupdate, settings, shares, users, warnings)
 
 
 @route("GET", "/api/session", public=True)
@@ -42,9 +43,37 @@ def alerts(request):
     return {"warnings": warnings.current(), "update": new["version"] if new else None}
 
 
-@route("GET", "/api/tasks")
-def tasks(request):
-    return {"apps": metrics.containers(actions.containers())}
+_attention = {"time": 0, "items": []}
+
+
+def attention():
+    """Wat aandacht vraagt: de metingen zelf en de waarschuwingen van glassOS (die laatste even bewaard)."""
+    if time.time() - _attention["time"] > 30:
+        try:
+            _attention.update(time=time.time(), items=warnings.current())
+        except Exception:
+            _attention["time"] = time.time()
+    return monitor.findings() + _attention["items"]
+
+
+@route("GET", "/api/monitor")
+def monitor_now(request):
+    return {**monitor.snapshot(), "status": attention(), "info": monitor.info()}
+
+
+@route("GET", "/api/monitor/processes")
+def monitor_processes(request):
+    return {"processes": monitor.processes()}
+
+
+@route("GET", "/api/monitor/history")
+def monitor_history(request):
+    return monitor.history(request.query.get("prefix", ""))
+
+
+@route("POST", "/api/monitor/stop")
+def monitor_stop(request):
+    monitor.terminate(request.get("pid"), request.get("start"), bool(request.get("hard")))
 
 
 @route("GET", "/api/users")

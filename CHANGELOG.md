@@ -1,5 +1,11 @@
 # Wijzigingen
 
+## 1.11.0
+- Nieuwe pagina Monitor, in plaats van Taakbeheer: live cijfers van de processor (ook per kern), het geheugen, het netwerk, de schijfsnelheid, de temperaturen en de GPU (AMD en NVIDIA), met per tegel een eigen pagina met grafieken over 5 minuten, 1 uur en 24 uur.
+- Per container: processor, geheugen, netwerk, lezen en schrijven, met status (gezond, gestopt, herstart steeds) en een eigen pagina met grafieken.
+- Statusregel bovenaan met wat aandacht vraagt, systeeminformatie achter de infoknop en een lijst met processen die je kunt zoeken, sorteren en beëindigen.
+- De metingen draaien op de achtergrond en lezen alleen mee. Schijven worden niet via SMART uitgelezen, dus een slapende schijf blijft slapen.
+
 ## 1.10.1
 - Zoeken naar app-updates is veel sneller: glassOS vraagt bij de registry alleen het versienummer (digest) van de nieuwste image op en vergelijkt dat met wat er draait, zoals Dock. Er wordt niets meer opgehaald om te controleren. Kan vergelijken niet (privé-image, lokaal gebouwd), dan haalt glassOS de image voor die app op, zoals voorheen.
 

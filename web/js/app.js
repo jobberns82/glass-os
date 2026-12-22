@@ -6,13 +6,14 @@ import editor from "./pages/editor.js";
 import disks from "./pages/disks.js";
 import { users, shares } from "./pages/accounts.js";
 import files from "./pages/files.js";
-import { tasks, log, settings, terminal } from "./pages/system.js";
+import monitor from "./pages/monitor.js";
+import { log, settings, terminal } from "./pages/system.js";
 import updates, { showRelease } from "./pages/updates.js";
 import setup from "./pages/setup.js";
 
-const NAV = [["dashboard", "home", "Dashboard", dashboard], ["apps", "apps", "Apps", apps], ["schijven", "disk", "Schijven", disks],
+const NAV = [["dashboard", "home", "Dashboard", dashboard], ["monitor", "tasks", "Monitor", monitor], ["apps", "apps", "Apps", apps], ["schijven", "disk", "Schijven", disks],
   ["gebruikers", "users", "Gebruikers", users], ["shares", "share", "Shares", shares], ["bestanden", "folder", "Bestanden", files],
-  ["taakbeheer", "tasks", "Taakbeheer", tasks], ["updates", "update", "Updates", updates], ["instellingen", "gear", "Instellingen", settings],
+  ["updates", "update", "Updates", updates], ["instellingen", "gear", "Instellingen", settings],
   ["terminal", "terminal", "Terminal", terminal], ["logboek", "log", "Logboek", log]];
 const root = document.getElementById("root");
 let session;
@@ -64,7 +65,8 @@ function shell() {
         h("button", { type: "button", class: "out", title: "Uitloggen", onclick: async () => { await attempt(() => api("/api/logout", {})); start(); } }, icon("logout"), h("span", {}, "Uitloggen")))));
   root.replaceChildren(h("div", { class: "shell" }, side, main));
   const route = () => {
-    const [id = "dashboard", ...rest] = location.hash.replace(/^#\//, "").split("/");
+    const [first = "dashboard", ...rest] = location.hash.replace(/^#\//, "").split("/");
+    const id = first === "taakbeheer" ? "monitor" : first;  // oude bladwijzers
     document.querySelectorAll("dialog, .menu").forEach((d) => d.remove());
     toggle(false);
     const page = h("section");

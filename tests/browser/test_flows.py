@@ -128,7 +128,8 @@ def test_tekst_ongeldig_houdt_formulier(page):
 def test_alle_paginas_openen(page):
     sign_in(page)
     for name in ("apps", "schijven", "schijven/sdb", "schijven/sdc", "gebruikers", "shares", "bestanden",
-                 "taakbeheer", "updates", "instellingen", "logboek", "dashboard"):
+                 "taakbeheer", "monitor", "monitor/cpu", "monitor/mem", "monitor/net", "monitor/schijf", "monitor/temp", "monitor/gpu",
+                 "monitor/container/bestaat-niet", "updates", "instellingen", "logboek", "dashboard"):
         page.goto(page.base + "#/" + name)
         page.wait_for_selector("main h1")
         page.wait_for_timeout(300)
@@ -305,3 +306,46 @@ def test_mobiel_geen_overlap_en_geen_lege_ruimte(page):
     page.wait_for_selector(".grid.cards .panel")
     heights = page.evaluate("[...document.querySelectorAll('.grid.cards > .panel')].map(p => Math.round(p.getBoundingClientRect().height))")
     assert len(set(heights)) > 1  # elk vak zo hoog als zijn inhoud
+
+
+def test_monitor_overzicht_en_grafieken(page):
+    from glassos.system import monitor
+    page.server.fake.containers["web"] = ["nginx", "db"]
+    sign_in(page)
+    monitor.sample_containers()
+    page.goto(page.base + "#/monitor")
+    page.wait_for_selector(".mtile")
+    assert page.locator(".mtile").count() >= 4
+    page.wait_for_selector(".containers a.mrow")
+    assert page.locator(".containers a.mrow").count() == 2
+    assert page.locator(".processes .mrow").count() > 2
+    page.fill(".processes input[type=search]", "zzzzzzzz")
+    page.wait_for_selector("text=Geen processen gevonden")
+    page.fill(".processes input[type=search]", "")
+    # Een tegel opent een eigen pagina met grafieken, geen venster.
+    page.click(".mtile[href='#/monitor/cpu']")
+    page.wait_for_selector(".chart svg")
+    assert not page.locator("dialog[open]").count()
+    assert page.locator(".charts.cores .chart").count() >= 1
+    page.click("button:has-text('1 uur')")
+    assert page.locator(".head .segment button.active").inner_text() == "1 uur"
+    box = page.locator(".chart .plot").first.bounding_box()
+    page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+    page.wait_for_timeout(200)
+    assert not page.locator(".toast.error").count()
+    page.click("a[title=Terug]")
+    page.wait_for_selector(".mtile")
+    page.click(".containers a.mrow >> nth=0")
+    page.wait_for_selector("h1:has-text('web-')")
+    assert page.locator(".chart").count() == 4
+
+
+def test_monitor_past_op_elk_scherm(page):
+    sign_in(page)
+    for width in (1440, 1100, 390):
+        page.set_viewport_size({"width": width, "height": 900})
+        for name in ("monitor", "monitor/cpu", "monitor/net"):
+            page.goto(page.base + "#/" + name)
+            page.wait_for_selector("main h1")
+            page.wait_for_timeout(400)
+            assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), (width, name)

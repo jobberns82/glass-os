@@ -323,3 +323,25 @@ def test_gebruikerslijst_zonder_programma_accounts(root, monkeypatch):
     fake = lambda name, uid: type("U", (), {"pw_name": name, "pw_uid": uid, "pw_gecos": name, "pw_dir": "/"})
     monkeypatch.setattr(users.pwd, "getpwall", lambda: [fake("job", 1000), fake("wsdd2", 61184), fake("libvirt-qemu", 64055), fake("nobody", 65534)])
     assert [u["name"] for u in users.listing()] == ["job"]
+
+
+def test_monitor_routes(web):
+    for pad in ("/api/monitor", "/api/monitor/processes", "/api/monitor/history?prefix=cpu"):
+        assert web("GET", pad)[0] == 401
+    cookie = sign_in(web)
+    status, _, body = web("GET", "/api/monitor", cookie=cookie)
+    nu = json.loads(body)
+    assert status == 200 and nu["cpu"]["count"] >= 1 and nu["mem"]["total"] > 0 and isinstance(nu["status"], list)
+    assert nu["info"]["version"] and "spark" in nu and "containers" in nu
+    lijst = json.loads(web("GET", "/api/monitor/processes", cookie=cookie)[2])["processes"]
+    assert lijst and {"pid", "name", "user", "cpu", "mem", "start"} <= set(lijst[0])
+    geschiedenis = json.loads(web("GET", "/api/monitor/history?prefix=cpu%2Cmem", cookie=cookie)[2])
+    assert "cpu" in geschiedenis["series"] and geschiedenis["ranges"]["24u"]["points"] == 288
+
+
+def test_monitor_beeindigen_wordt_gecontroleerd(web):
+    cookie = sign_in(web)
+    assert web("POST", "/api/monitor/stop", {"pid": 1, "start": 1}, cookie=cookie)[0] == 400
+    assert web("POST", "/api/monitor/stop", {"pid": os.getpid(), "start": 1}, cookie=cookie)[0] == 400
+    assert web("POST", "/api/monitor/stop", {"pid": "x"}, cookie=cookie)[0] == 400
+    assert web("POST", "/api/monitor/stop", {"pid": 2, "start": 1}, origin=False, cookie=cookie)[0] == 403

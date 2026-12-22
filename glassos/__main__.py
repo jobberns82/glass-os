@@ -5,7 +5,7 @@ import time
 from .apps import actions, appdata, store as apps, updates
 from .core import jobs, log, paths
 from .disks import sleep
-from .system import push
+from .system import monitor, push
 from .web import server
 
 CHECK_EVERY = 12 * 3600
@@ -44,6 +44,7 @@ def main():
     httpd = server.create(port)
     log.add("glassOS", f"glassOS {paths.version()} gestart")
     threading.Thread(target=watch, daemon=True).start()
+    monitor.start()
     httpd.serve_forever()
 
 

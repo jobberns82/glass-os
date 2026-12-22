@@ -1,25 +1,5 @@
-// Taakbeheer, logboek, instellingen en terminal.
+// Logboek, instellingen en terminal.
 import { h, api, attempt, button, every, bytes, toast, dialog, confirmDialog, formDialog } from "../core.js";
-
-export async function tasks(page) {
-  let sort = "cpu";
-  let data = { apps: [] };
-  const body = h("tbody");
-  const head = (key, label) => h("th", { class: key === "name" ? "" : "num", onclick: () => { sort = key; draw(); } }, label);
-  page.append(h("div", { class: "head" }, h("h1", {}, "Taakbeheer")), h("div", { class: "panel glass" },
-    h("table", {}, h("thead", {}, h("tr", {}, head("name", "App"), head("cpu", "Processor"), head("mem", "Geheugen"), head("net", "Netwerk"))), body)));
-  const order = (list, key) => [...list].sort((a, b) => key === "name" ? (a.service || a.name).localeCompare(b.service || b.name) : b[key] - a[key]);
-  const row = (item, label, kind) => h("tr", { class: kind }, h("td", {}, label), h("td", { class: "num" }, `${item.cpu.toFixed(1)}%`),
-    h("td", { class: "num" }, bytes(item.mem)), h("td", { class: "num" }, `${bytes(item.net)}/s`));
-  function draw() {
-    body.replaceChildren(...order(data.apps, sort).flatMap((app) => [row(app, h("b", {}, app.name), ""),
-      ...(app.containers.length > 1 ? order(app.containers, sort).map((c) => row(c, c.service || c.name, "sub")) : [])]));
-    if (!data.apps.length) body.replaceChildren(h("tr", {}, h("td", { class: "soft", colspan: 4 }, "Er draaien geen containers")));
-  }
-  const load = async () => { data = await api("/api/tasks"); draw(); };
-  await load();
-  every(page, 3000, load);
-}
 
 export async function log(page) {
   const list = h("div", { class: "rows" });

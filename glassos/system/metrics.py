@@ -1,5 +1,4 @@
-"""Live metingen uit /proc, plus verbruik per container."""
-import json
+"""Live metingen voor het dashboard en eenheden voor de monitor."""
 import os
 import time
 from ..core import run
@@ -81,34 +80,3 @@ def size(text):
         return float(number) * _UNITS.get(text[len(number):], 1)
     except ValueError:
         return 0
-
-
-def containers(projects):
-    """Verbruik per app en container, met netwerksnelheid."""
-    result = run.run(["docker", "stats", "--no-stream", "--format", "{{json .}}"], timeout=30)
-    stats = {}
-    for line in result.out.splitlines() if result.ok else []:
-        try:
-            item = json.loads(line)
-        except ValueError:
-            continue
-        stats[item["Name"]] = item
-    now = time.monotonic()
-    apps = []
-    for project, members in projects.items():
-        rows = []
-        for container in members:
-            item = stats.get(container["name"])
-            if not item:
-                continue
-            network = sum(size(x) for x in item.get("NetIO", "0B / 0B").split("/"))
-            old = _previous.get(container["name"])
-            _previous[container["name"]] = (now, network)
-            rows.append({"name": container["name"], "service": container["service"],
-                         "cpu": float(item.get("CPUPerc", "0%").rstrip("%") or 0),
-                         "mem": size(item.get("MemUsage", "0B").split("/")[0]),
-                         "net": max(0, (network - old[1]) / max(now - old[0], 0.001)) if old else 0})
-        if rows:
-            apps.append({"name": project, "containers": rows,
-                         **{key: sum(r[key] for r in rows) for key in ("cpu", "mem", "net")}})
-    return apps

@@ -1,0 +1,189 @@
+"""Monitor: metingen lezen, geschiedenis bewaren en processen beëindigen."""
+import subprocess
+import time
+import pytest
+from glassos.core.errors import Fout
+from glassos.system import monitor
+
+STAT_OLD = "cpu  100 0 100 700 100 0 0 0\ncpu0 50 0 50 350 50 0 0 0\ncpu1 50 0 50 350 50 0 0 0\nintr 1\n"
+STAT_NEW = "cpu  300 0 300 1200 200 0 0 0\ncpu0 150 0 150 600 100 0 0 0\ncpu1 200 0 200 500 100 0 0 0\nintr 2\n"
+
+
+def test_processor_per_kern():
+    old, new = monitor.parse_stat(STAT_OLD), monitor.parse_stat(STAT_NEW)
+    assert sorted(old) == ["cpu", "cpu0", "cpu1"]
+    totaal = monitor.usage(old["cpu"], new["cpu"])
+    assert totaal == {"total": 40.0, "user": 20.0, "system": 20.0, "iowait": 10.0}
+    assert monitor.usage(old["cpu0"], new["cpu0"])["total"] == 40.0
+    assert monitor.usage(old["cpu1"], new["cpu1"])["total"] == 60.0
+    assert monitor.usage(old["cpu"], old["cpu"])["total"] == 0.0  # geen verschil in tijd, geen deling door nul
+
+
+def test_geheugen_lezen():
+    info = monitor.parse_meminfo("MemTotal: 1000 kB\nMemAvailable: 400 kB\nCached: 100 kB\nSReclaimable: 20 kB\nBuffers: 5 kB\nSwapTotal: 200 kB\nSwapFree: 150 kB\n")
+    mem = monitor.memory(info)
+    assert (mem["total"], mem["used"], mem["percent"]) == (1024000, 614400, 60.0)
+    assert mem["cached"] == 120 * 1024 and mem["swap_used"] == 50 * 1024
+
+
+def test_netwerk_en_schijven_zonder_virtueel():
+    net = monitor.parse_net("Inter-|\n face |\n  lo: 5 0 0 0 0 0 0 0 7 0\neth0: 10 0 0 0 0 0 0 0 20 0\nveth1: 1 0 0 0 0 0 0 0 1 0\ndocker0: 1 0 0 0 0 0 0 0 1 0\n")
+    assert net == {"eth0": {"rx": 10, "tx": 20}}
+    text = ("   8       0 sda 1 0 100 0 2 0 200 0 0 50 0\n   8       1 sda1 1 0 100 0 2 0 200 0 0 50 0\n"
+            " 259       0 nvme0n1 1 0 10 0 1 0 20 0 0 5 0\n   7       0 loop0 1 0 1 0 0 0 0 0 0 0 0\n 253       0 dm-0 1 0 1 0 0 0 0 0 0 0 0\n")
+    assert monitor.parse_disks(text) == {"sda": {"read": 51200, "write": 102400, "ms": 50}, "nvme0n1": {"read": 5120, "write": 10240, "ms": 5}}
+
+
+def test_geschiedenis_in_drie_bereiken():
+    serie = monitor.Series()
+    for _ in range(60):
+        serie.add(10)
+    for _ in range(60):
+        serie.add(20)
+    assert len(serie.rings[0]) == 60 and set(serie.rings[0]) == {20.0} or serie.rings[0][-1] == 20.0
+    assert len(serie.rings[1]) == 20 and list(serie.rings[1])[:10] == [10.0] * 10 and list(serie.rings[1])[-1] == 20.0
+    assert list(serie.rings[2]) == [10.0, 20.0]  # 60 metingen per punt van 5 minuten
+    serie.add(5, repeat=3)
+    assert serie.counts[2] == 3
+
+
+@pytest.fixture
+def sys_tree(tmp_path, monkeypatch):
+    """Een nagebootste /sys met een processor-, een schijf-, een NVMe- en een GPU-sensor."""
+    def put(path, text):
+        file = tmp_path / path
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_text(text)
+    put("class/hwmon/hwmon0/name", "k10temp\n")
+    put("class/hwmon/hwmon0/temp1_input", "54250\n")
+    put("class/hwmon/hwmon0/temp1_label", "Tctl\n")
+    put("class/hwmon/hwmon1/name", "drivetemp\n")
+    put("class/hwmon/hwmon1/temp1_input", "31000\n")
+    put("class/hwmon/hwmon2/name", "nvme\n")
+    put("class/hwmon/hwmon2/temp1_input", "41850\n")
+    put("class/hwmon/hwmon2/temp1_label", "Composite\n")
+    put("class/hwmon/hwmon2/fan1_input", "1200\n")
+    put("class/drm/card0/device/vendor", "0x1002\n")
+    put("class/drm/card0/device/gpu_busy_percent", "37\n")
+    put("class/drm/card0/device/mem_info_vram_used", "1000\n")
+    put("class/drm/card0/device/mem_info_vram_total", "4000\n")
+    put("class/drm/card0/device/hwmon/hwmon9/temp1_input", "48000\n")
+    put("class/drm/card0/device/hwmon/hwmon9/power1_average", "12500000\n")
+    put("class/drm/card0-HDMI-A-1/device/vendor", "0x1002\n")   # een aansluiting is geen kaart
+    put("devices/system/cpu/cpu0/cpufreq/scaling_cur_freq", "3000000\n")
+    put("devices/system/cpu/cpu1/cpufreq/scaling_cur_freq", "4000000\n")
+    monkeypatch.setattr(monitor, "SYS", str(tmp_path))
+    return tmp_path
+
+
+def test_sensoren_zonder_schijfsensor(sys_tree):
+    temps, fans = monitor.hwmon()
+    assert [(t["key"], t["value"]) for t in temps] == [("temp.k10temp.Tctl", 54.25), ("temp.nvme.Composite", 41.85)]
+    assert fans == [{"key": "fan.nvme.1", "chip": "nvme", "label": "Ventilator 1", "value": 1200}]
+    assert monitor.cpu_temp(temps) == 54.25
+    assert monitor.cpu_temp([]) is None
+    assert monitor.frequency() == 3500
+
+
+def test_gpu_amd(sys_tree):
+    [gpu] = monitor.gpus()
+    assert (gpu["busy"], gpu["vram_used"], gpu["vram_total"], gpu["temp"], gpu["power"], gpu["index"]) == (37, 1000, 4000, 48.0, 12.5, 0)
+
+
+@pytest.fixture
+def proc_tree(tmp_path, monkeypatch):
+    def process(pid, comm, ticks, start, cmdline=""):
+        folder = tmp_path / str(pid)
+        folder.mkdir(exist_ok=True)
+        (folder / "stat").write_text(f"{pid} ({comm}) S 1 1 1 0 -1 0 0 0 0 0 {ticks} 0 0 0 20 0 3 0 {start} 0 0\n")
+        (folder / "statm").write_text("10 5 0 0 0 0 0\n")
+        (folder / "cmdline").write_bytes(cmdline.encode())
+    process(10, "naam met spaties", 100, 7, "/usr/bin/naam met spaties\0--vlag")
+    process(11, "kort", 0, 8, "kort")
+    process(12, "kworker", 0, 9)   # zonder opdrachtregel: een kernelthread
+    monkeypatch.setattr(monitor, "PROC", str(tmp_path))
+    return process
+
+
+def test_processen_en_verbruik(proc_tree, monkeypatch):
+    monkeypatch.setattr(monitor.os, "sysconf", lambda name: 100 if name == "SC_CLK_TCK" else 4096)
+    eerst = monitor.read_processes()
+    assert sorted(eerst) == [10, 11]
+    assert eerst[10]["name"] == "naam met spaties" and eerst[10]["threads"] == 3 and eerst[10]["mem"] == 5 * 4096
+    assert eerst[10]["cmd"] == "/usr/bin/naam met spaties --vlag"
+    proc_tree(10, "naam met spaties", 200, 7, "/usr/bin/naam met spaties")
+    tweede = monitor.read_processes()
+    lijst = monitor.with_cpu(eerst, tweede, 2.0, 2)   # 100 ticks = 1 s processortijd in 2 s op 2 kernen
+    assert lijst[0]["pid"] == 10 and lijst[0]["cpu"] == 25.0 and lijst[1]["cpu"] == 0.0
+
+
+def test_beeindigen_alleen_hetzelfde_proces():
+    kind = subprocess.Popen(["sleep", "60"])
+    try:
+        begin = monitor.start_of(kind.pid)
+        assert begin
+        with pytest.raises(Fout, match="al gestopt"):
+            monitor.terminate(kind.pid, begin + 1)       # een ander proces met dit nummer: niet aanraken
+        assert kind.poll() is None
+        monitor.terminate(kind.pid, begin)
+        assert kind.wait(5) != 0
+    finally:
+        kind.kill()
+        kind.wait()
+    with pytest.raises(Fout, match="al gestopt"):
+        monitor.terminate(kind.pid, begin)
+
+
+def test_beeindigen_weigert_systeem_en_onzin():
+    import os
+    for pid in (0, 1, os.getpid(), "x", None):
+        with pytest.raises(Fout):
+            monitor.terminate(pid, 1)
+
+
+def test_meting_geeft_cijfers_en_geschiedenis(root):
+    monitor.sample()
+    time.sleep(0.2)
+    monitor.sample()
+    nu = monitor.snapshot()
+    assert 0 <= nu["cpu"]["total"] <= 100 and nu["mem"]["total"] > 0 and nu["cpu"]["count"] >= 1
+    assert len(nu["cpu"]["cores"]) == nu["cpu"]["count"] or nu["cpu"]["cores"]
+    assert monitor.processes()
+    geschiedenis = monitor.history("cpu,mem")
+    assert "cpu" in geschiedenis["series"] and "mem.pct" in geschiedenis["series"]
+    assert set(geschiedenis["ranges"]) == {"5m", "1u", "24u"}
+    assert "cpu.core.0" not in monitor.history("mem")["series"]
+
+
+def test_containers_met_verbruik_en_status(root):
+    import json
+    rijen = [{"Names": "web-1", "ID": "aaa", "State": "running", "Status": "Up 2 hours (unhealthy)", "Image": "nginx", "Labels": "com.docker.compose.project=web,com.docker.compose.service=web"},
+             {"Names": "db-1", "ID": "bbb", "State": "restarting", "Status": "Restarting (1) 5 seconds ago", "Image": "pg", "Labels": ""},
+             {"Names": "oud-1", "ID": "ccc", "State": "exited", "Status": "Exited (0) 3 days ago", "Image": "x", "Labels": ""}]
+    stats = [{"Name": "web-1", "CPUPerc": "200.00%", "MemUsage": "100MiB / 8GiB", "NetIO": "1kB / 2kB", "BlockIO": "0B / 0B"}]
+    original = root.fake.docker
+
+    def docker(args):
+        if args[1] == "ps" and "--no-trunc" in args:
+            from glassos.core import run
+            return run.Result(0, "\n".join(json.dumps(r) for r in rijen))
+        if args[1] == "stats":
+            from glassos.core import run
+            return run.Result(0, "\n".join(json.dumps(s) for s in stats))
+        if args[1] == "inspect":
+            from glassos.core import run
+            return run.Result(0, "/web-1|0\n/db-1|7\n/oud-1|0")
+        return original(args)
+    root.fake.docker = docker
+    monitor._latest.pop("containers", None)
+    monitor._prev.pop("containers", None)
+    monitor._prev.pop("containers_time", None)
+    rows = {r["name"]: r for r in monitor.sample_containers().values()}
+    assert rows["web-1"]["health"] == "niet gezond" and rows["web-1"]["problem"] and rows["web-1"]["project"] == "web"
+    assert rows["web-1"]["cpu"] == pytest.approx(200 / (monitor.os.cpu_count() or 1), abs=0.01)
+    assert rows["web-1"]["mem"] == 100 * 1024 ** 2
+    assert rows["db-1"]["restarts"] == 7 and rows["db-1"]["problem"]
+    assert not rows["oud-1"]["problem"]
+    tekst = " ".join(f["tekst"] for f in monitor.findings())
+    assert "db-1 herstart steeds" in tekst and "web-1 is niet gezond" in tekst and "oud-1" not in tekst
+    assert "ct.web-1.cpu" in monitor.history("ct.web-1.")["series"] and "ct.oud-1.cpu" in monitor.history("ct.")["series"]
