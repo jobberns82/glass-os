@@ -1,5 +1,9 @@
 # Wijzigingen
 
+## 1.12.1
+- Monitor: het deel met de processen heet nu Taakbeheer.
+- Telefoon: namen in lijsten worden niet meer groter weergegeven als de telefoon gedraaid is.
+
 ## 1.12.0
 Controleronde over Docker, schijven en de Monitor.
 - Monitor: netwerk, lezen en schrijven per container worden nu exact gemeten. Kleine snelheden stonden eerst op 0, omdat Docker die tellers afgerond doorgaf.

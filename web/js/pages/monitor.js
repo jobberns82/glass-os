@@ -118,13 +118,13 @@ function overview(page) {
     if (!containers.length) cBody.replaceChildren(h("div", { class: "soft empty-note" }, docker ? "Er zijn geen containers" : "Docker antwoordt niet"));
   }
 
-  // Processen
+  // Taakbeheer
   let processes = [];
   const pState = { key: "cpu", dir: -1 };
   const systemButton = h("button", { type: "button", class: "btn", onclick: () => { showSystem = !showSystem; drawProcesses(); } });
   const filter = h("input", { type: "search", placeholder: "Zoeken", "aria-label": "Processen zoeken", oninput: () => drawProcesses() });
   const pBody = h("div");
-  const pTitle = h("h2", {}, "Processen");
+  const pTitle = h("h2", {}, "Taakbeheer");
   processBox.append(h("div", { class: "mbar" }, pTitle, h("div", { class: "grow" }), systemButton, filter),
     sorter(pState, drawProcesses, [["name", "Naam"], ["user", "Gebruiker", "sm-hide"], ["cpu", "Processor", "num"], ["mem", "Geheugen", "num"], ["pid", "PID", "num sm-hide"], [null, ""]]), pBody);
   function drawProcesses() {
@@ -133,7 +133,7 @@ function overview(page) {
     systemButton.textContent = showSystem ? "Systeemprocessen verbergen" : `Systeemprocessen tonen (${hidden})`;
     const found = processes.filter((p) => (showSystem || !p.system) && (!text || `${p.name} ${p.user} ${p.pid} ${p.cmd}`.toLowerCase().includes(text)));
     const shown = found;
-    pTitle.replaceChildren("Processen ", span("small soft", `${found.length}`));
+    pTitle.replaceChildren("Taakbeheer ", span("small soft", `${found.length}`));
     pBody.replaceChildren(...order(shown, pState).map((p) => h("div", { class: "mrow", title: p.cmd },
       h("span", { class: "cut" }, p.name), h("span", { class: "cut soft sm-hide" }, p.user), span("num", pct(p.cpu)), span("num", bytes(p.mem)), span("num soft sm-hide", String(p.pid)),
       iconButton("stop", "Beëindigen", () => stopProcess(p)))));
