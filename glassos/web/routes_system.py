@@ -29,10 +29,8 @@ def logout(request):
 
 @route("GET", "/api/dashboard")
 def dashboard(request):
-    found = actions.overview()
-    shown = [a for a in found if a["pinned"]] or found  # niets vastgezet: alle apps
     return {"live": monitor.brief(), "storage": metrics.storage(warnings.mounts(warnings.disks())),
-            "apps": [{k: a[k] for k in ("name", "title", "url", "port", "logo", "state")} for a in shown]}
+            "apps": [{k: a[k] for k in ("name", "title", "url", "port", "logo", "state")} for a in actions.overview() if a["pinned"]]}
 
 
 @route("GET", "/api/warnings")

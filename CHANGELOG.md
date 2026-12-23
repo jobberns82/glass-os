@@ -1,5 +1,8 @@
 # Wijzigingen
 
+## 1.15.1
+- Dashboard: alleen vastgezette apps staan er nog, als vierkante tegels. Zonder vastgezette apps kwamen eerst alle apps terug.
+
 ## 1.15.0
 - Dashboard: apps zijn vast te zetten via de drie puntjes bij een app, met "Op dashboard tonen". Is er niets vastgezet, dan staan alle apps er.
 - Dashboard: nieuw blok Aandacht met problemen, app-updates en systeemupdates. Is er niets, dan staat er "Alles in orde".

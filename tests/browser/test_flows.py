@@ -444,9 +444,10 @@ def test_dashboard_vastzetten_en_doorklikken(page):
     page.click("text=Op dashboard tonen")
     page.wait_for_selector("text=Staat vast op het dashboard")
     page.goto(page.base + "#/dashboard")
-    apps = page.locator("main .panel", has=page.locator("h2:text-is('Apps')"))
-    apps.locator("text=twee").wait_for()
-    assert apps.locator(".row").count() == 1
+    page.wait_for_selector(".square:has-text('twee')")
+    assert page.locator(".square").count() == 1
+    vak = page.locator(".square").bounding_box()
+    assert abs(vak["width"] - vak["height"]) < 1, vak
     page.wait_for_selector("text=Controleren…", state="detached")
     assert page.locator(".banner.warn:visible").count() == 0         # die staan onder Aandacht
     page.click(".stat >> nth=1")

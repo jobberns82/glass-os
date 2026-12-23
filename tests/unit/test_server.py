@@ -401,11 +401,11 @@ def test_dashboard_toont_vastgezette_apps_en_aandacht(web):
 
     def names():
         return [a["name"] for a in json.loads(web("GET", "/api/dashboard", cookie=cookie)[2])["apps"]]
-    assert names() == ["een", "twee"]                               # niets vastgezet: alles
+    assert names() == []                                            # alleen wat is vastgezet
     assert web("POST", "/api/apps/twee/pin", {"on": True}, cookie=cookie)[0] == 200
     assert names() == ["twee"]
     web("POST", "/api/apps/twee/pin", {"on": False}, cookie=cookie)
-    assert names() == ["een", "twee"]
+    assert names() == []
     assert web("GET", "/api/attention")[0] == 401
     store.set_meta("een", update=True)
     routes_system._attention["time"] = 0
