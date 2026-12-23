@@ -30,8 +30,9 @@ def logout(request):
 @route("GET", "/api/dashboard")
 def dashboard(request):
     found = actions.overview()
+    shown = [a for a in found if a["pinned"]] or found  # niets vastgezet: alle apps
     return {"live": monitor.brief(), "storage": metrics.storage(warnings.mounts(warnings.disks())),
-            "apps": [{k: a[k] for k in ("name", "title", "url", "port", "logo", "state")} for a in found]}
+            "apps": [{k: a[k] for k in ("name", "title", "url", "port", "logo", "state")} for a in shown]}
 
 
 @route("GET", "/api/warnings")
@@ -56,6 +57,19 @@ def attention():
             monitor.warn(repr(error))
     known = set(apps.names())  # een herstartende container van een app staat al bij de waarschuwingen
     return [f for f in monitor.findings() if f.get("herstart") not in known] + _attention["items"]
+
+
+@route("GET", "/api/attention")
+def to_do(request):
+    """Voor het dashboard: problemen eerst, daarna wat bijgewerkt kan worden."""
+    items = attention()
+    waiting = [a["title"] for a in actions.overview() if a["update"]]
+    if waiting:
+        items.append({"tekst": f"Update voor {waiting[0]}" if len(waiting) == 1 else f"{len(waiting)} app-updates", "link": "#/updates", "update": True})
+    count = len(packages.upgradable())
+    if count:
+        items.append({"tekst": f"{count} systeemupdate{'s' if count > 1 else ''}", "link": "#/updates", "update": True})
+    return {"items": items}
 
 
 @route("GET", "/api/monitor")

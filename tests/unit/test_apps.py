@@ -331,3 +331,15 @@ def test_niets_opruimen_als_docker_niet_antwoordt(root):
     with pytest.raises(Fout, match="antwoordt niet"):               # anders lijkt alles ongebruikt
         images.clean()
     assert len(root.fake.images) == 1
+
+
+def test_vastgezette_app_blijft_dat_na_terugzetten(root):
+    from glassos.apps import actions, backup, store
+    store.save("demo", "services:\n  a:\n    image: x\n")
+    assert actions.overview()[0]["pinned"] is False
+    store.set_meta("demo", vast=True)
+    assert actions.overview()[0]["pinned"] is True
+    data = backup.export()
+    store.delete("demo")
+    backup.restore(data)
+    assert actions.overview()[0]["pinned"] is True

@@ -1,5 +1,10 @@
 # Wijzigingen
 
+## 1.15.0
+- Dashboard: apps zijn vast te zetten via de drie puntjes bij een app, met "Op dashboard tonen". Is er niets vastgezet, dan staan alle apps er.
+- Dashboard: nieuw blok Aandacht met problemen, app-updates en systeemupdates. Is er niets, dan staat er "Alles in orde".
+- Dashboard: een klik op processor, geheugen, download of upload opent de grafieken in de Monitor.
+
 ## 1.14.0
 Grote controle van alle onderdelen.
 

@@ -38,6 +38,9 @@ export function icon(name) {
 }
 export const iconButton = (name, label, onclick, extra = {}) =>
   h("button", { type: "button", class: "icon", title: label, "aria-label": label, onclick, ...extra }, icon(name));
+// Regels die aandacht vragen, op het dashboard en de Monitor.
+export const attentionRows = (items) => items.map((i) => h("a", { class: "row", href: i.link },
+  h("span", { class: `dot ${i.update ? "nieuw" : "deels"}` }), h("span", { class: "grow" }, i.tekst), h("span", { class: "link" }, "Bekijken")));
 // Een knop met een trage actie toont "Bezig…" en is dan uitgeschakeld, zodat je niet twee keer klikt.
 export const button = (label, onclick, kind = "", extra = {}) => {
   const el = h("button", { type: "button", class: `btn ${kind}`, ...extra, onclick: async (event) => {

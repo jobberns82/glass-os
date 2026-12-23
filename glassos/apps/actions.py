@@ -189,7 +189,7 @@ def overview():
             port = None
         apps.append({"name": name, "title": meta.get("title") or name, "url": meta.get("url", ""),
                      "port": port, "logo": meta.get("logo", 0), "state": state, "containers": own,
-                     "update": bool(meta.get("update")), "versie": meta.get("versie") or [], "auto": bool(meta.get("auto")),
+                     "update": bool(meta.get("update")), "versie": meta.get("versie") or [], "auto": bool(meta.get("auto")), "pinned": bool(meta.get("vast")),
                      "wanted": meta.get("actief", True), "notes": meta.get("rechten", []),
                      "outside": meta.get("buiten", [])})
     return apps

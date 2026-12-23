@@ -16,7 +16,7 @@ from ..disks import ops
 from ..system import settings, shares, users
 
 KIND = "glassos-backup"
-META = ("title", "url", "auto", "appdata", "actief")
+META = ("title", "url", "auto", "vast", "appdata", "actief")
 APPDATA_ROOTS = ("/srv/glassos/appdata", "/mnt/", "/media/")
 
 
@@ -79,7 +79,7 @@ def _app(item):
         raise Fout("nog in te vullen: " + ", ".join(m["name"] for m in data["missing"]))
     old = item.get("meta") if isinstance(item.get("meta"), dict) else {}
     meta = {"title": str(old.get("title") or "")[:60], "url": str(old.get("url") or ""),
-            "auto": old.get("auto") is True, "actief": old.get("actief", True) is not False, "update": False}
+            "auto": old.get("auto") is True, "vast": old.get("vast") is True, "actief": old.get("actief", True) is not False, "update": False}
     where = _appdata(old.get("appdata"))
     if where:
         meta["appdata"] = where

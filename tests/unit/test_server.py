@@ -390,3 +390,24 @@ def test_mislukte_kopie_laat_geen_half_bestand_achter(root, monkeypatch):
     assert job.state == "mislukt" and list((map_ / "doel").iterdir()) == []
     assert (map_ / "film.mkv").read_text() == "inhoud"
 
+
+def test_dashboard_toont_vastgezette_apps_en_aandacht(web):
+    from glassos.apps import store
+    from glassos.web import routes_system
+    cookie = sign_in(web)
+    for name in ("een", "twee"):
+        store.save(name, f"services:\n  {name}:\n    image: x\n")
+        store.set_meta(name, actief=False)
+
+    def names():
+        return [a["name"] for a in json.loads(web("GET", "/api/dashboard", cookie=cookie)[2])["apps"]]
+    assert names() == ["een", "twee"]                               # niets vastgezet: alles
+    assert web("POST", "/api/apps/twee/pin", {"on": True}, cookie=cookie)[0] == 200
+    assert names() == ["twee"]
+    web("POST", "/api/apps/twee/pin", {"on": False}, cookie=cookie)
+    assert names() == ["een", "twee"]
+    assert web("GET", "/api/attention")[0] == 401
+    store.set_meta("een", update=True)
+    routes_system._attention["time"] = 0
+    items = json.loads(web("GET", "/api/attention", cookie=cookie)[2])["items"]
+    assert {"tekst": "Update voor een", "link": "#/updates", "update": True} in items

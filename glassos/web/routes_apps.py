@@ -102,6 +102,12 @@ def action(request):
     actions.action(name, request.text("action"), service or None)
 
 
+@route("POST", r"/api/apps/([^/]+)/pin")
+def pin(request):
+    """Op het dashboard tonen of juist niet."""
+    store.set_meta(validate.check("app", request.args[0]), vast=bool(request.get("on")))
+
+
 @route("GET", r"/api/apps/([^/]+)/logs")
 def logs(request):
     name = validate.check("app", request.args[0])

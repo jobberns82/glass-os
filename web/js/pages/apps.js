@@ -64,6 +64,8 @@ function more(anchor, app) {
   const [restart, power, edit, info, logs, terminal] = actions(app);
   menu(anchor, [["edit", "Bewerken", edit[2]], restart, power, info, logs, terminal,
     app.containers.length > 1 && ["apps", "Containers", () => containers(app)],
+    ["home", app.pinned ? "Van dashboard halen" : "Op dashboard tonen", () => attempt(() => api(`/api/apps/${app.name}/pin`, { on: !app.pinned }),
+      app.pinned ? "Staat niet meer vast op het dashboard" : "Staat vast op het dashboard")],
     app.update && ["update", "Bijwerken", () => act(app.name, "update")],
     ["download", "Compose downloaden", () => { location.href = `/api/apps/${app.name}/compose`; }],
     ["shield", "Rechten herstellen", () => act(app.name, "rechten")],

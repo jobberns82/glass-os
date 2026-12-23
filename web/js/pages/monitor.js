@@ -1,5 +1,5 @@
 // Monitor: overzicht met tegels, containers en processen; per onderdeel een eigen pagina met grafieken.
-import { h, api, every, bits, bytes, icon, iconButton, dialog, button, attempt } from "../core.js";
+import { h, attentionRows, api, every, bits, bytes, icon, iconButton, dialog, button, attempt } from "../core.js";
 import { chart, spark, FORMAT } from "../chart.js";
 
 const num = (n, digits = 0) => n.toLocaleString("nl-NL", { maximumFractionDigits: digits });
@@ -122,7 +122,7 @@ function overview(page) {
     const now = await api("/api/monitor");
     const items = now.status;
     status.replaceChildren(h("span", { class: `dot ${items.length ? "deels" : "aan"}` }), span("", items.length ? `${items[0].tekst}${items.length > 1 ? ` en ${items.length - 1} meer` : ""}` : "Alles in orde"));
-    statusList.replaceChildren(...items.map((i) => h("a", { class: "row", href: i.link }, h("span", { class: "dot deels" }, ""), h("span", { class: "grow" }, i.tekst), span("link", "Bekijken"))));
+    statusList.replaceChildren(...attentionRows(items));
     if (!items.length) statusList.hidden = true;
     systemBox.replaceChildren(...system(now));
     tilesBox.replaceChildren(...tiles(now));

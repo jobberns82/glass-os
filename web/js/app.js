@@ -70,6 +70,7 @@ function shell() {
     document.querySelectorAll("dialog").forEach((d) => { d.close(); d.remove(); });  // sluiten verbreekt ook een open terminal
     document.querySelector(".menu")?.remove();
     toggle(false);
+    banners.classList.toggle("quiet", !id || id === "dashboard");  // daar staan waarschuwingen al onder Aandacht
     const page = h("section");
     view.replaceChildren(page);
     const known = id === "app" ? editor : NAV.find((n) => n[0] === id)?.[3] || dashboard;

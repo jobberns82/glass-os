@@ -433,3 +433,21 @@ def test_terminal_sluit_mee_met_de_pagina(page):
     outer, inner = page.locator(".terminal").first.bounding_box(), page.locator(".xterm-screen").bounding_box()
     assert inner["y"] + inner["height"] <= outer["y"] + outer["height"] + 1
 
+
+def test_dashboard_vastzetten_en_doorklikken(page):
+    from glassos.apps import store
+    for name in ("een", "twee"):
+        store.save(name, f"services:\n  {name}:\n    image: nginx\n")
+    sign_in(page)
+    page.goto(page.base + "#/apps")
+    page.locator("[data-app=twee] button[title=Meer]").click()
+    page.click("text=Op dashboard tonen")
+    page.wait_for_selector("text=Staat vast op het dashboard")
+    page.goto(page.base + "#/dashboard")
+    apps = page.locator("main .panel", has=page.locator("h2:text-is('Apps')"))
+    apps.locator("text=twee").wait_for()
+    assert apps.locator(".row").count() == 1
+    page.wait_for_selector("text=Controleren…", state="detached")
+    assert page.locator(".banner.warn:visible").count() == 0         # die staan onder Aandacht
+    page.click(".stat >> nth=1")
+    page.wait_for_selector("h1:has-text('Geheugen')")
