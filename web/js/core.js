@@ -26,7 +26,7 @@ const PATHS = {
   x: "M6 6l12 12M18 6L6 18", menu: "M4 7h16M4 12h16M4 17h16", sun: "M12 17a5 5 0 100-10 5 5 0 000 10zM12 1v2M12 21v2M4 4l2 2M18 18l2 2M1 12h2M21 12h2M4 20l2-2M18 6l2-2",
   moon: "M21 13A9 9 0 1111 3a7 7 0 0010 10z", logout: "M9 21H5V3h4M16 17l5-5-5-5M21 12H9",
   copy: "M9 9h12v12H9zM5 15H3V3h12v2", cut: "M6 9a3 3 0 100-6 3 3 0 000 6zM6 21a3 3 0 100-6 3 3 0 000 6zM20 4L8 16M14 14l6 6M8 8l4 4",
-  paste: "M9 3h6v4H9zM9 5H5v16h14V5h-4", shield: "M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z", back: "M19 12H5M12 19l-7-7 7-7",
+  shield: "M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z", back: "M19 12H5M12 19l-7-7 7-7",
 };
 export function icon(name) {
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -163,12 +163,16 @@ export function themeSwitch() {
 }
 
 // Voortgang van een achtergrondtaak onder een onderdeel.
+// Klaar zonder bijzonderheden hoeft niemand te lezen; bezig en mislukt wel.
 export function jobNote(job, after) {
-  if (!job) return null;
+  if (!job || (job.status === "klaar" && !job.meldingen.length)) return null;
   const busy = job.status === "bezig";
   return h("div", { class: `note ${job.status === "mislukt" ? "error" : ""}` },
     h("div", { class: "row" }, `${job.titel}: ${busy ? "bezig…" : job.status === "mislukt" ? job.fout : "klaar"} `,
-      h("button", { type: "button", class: "link", onclick: () => dialog(job.titel, h("pre", {}, job.regels.join("\n") || "Nog geen uitvoer"), [], true) }, "Logboek"),
+      h("button", { type: "button", class: "link", onclick: () => attempt(async () => {
+        const { lines } = await api(`/api/jobs/output?key=${encodeURIComponent(job.key)}`);
+        dialog(job.titel, h("pre", {}, lines.join("\n") || "Nog geen uitvoer"), [], true);
+      }) }, "Logboek"),
       !busy && after ? [" · ", h("button", { type: "button", class: "link", onclick: after }, "Sluiten")] : null),
     job.meldingen.map((m) => h("div", {}, m)));
 }
@@ -181,11 +185,10 @@ export function pickFolder(start, choose) {
     try {
       const data = await api(`/api/files?path=${encodeURIComponent(next)}`);
       path = data.path;
-    where.textContent = path;
-    const up = path === "/" ? null : h("button", { type: "button", class: "row", onclick: () => load(path.split("/").length > 2 ? path.slice(0, path.lastIndexOf("/")) : "/") }, icon("back"), "Terug");
-    list.replaceChildren(...[up, ...data.entries.filter((e) => e.dir).map((e) =>
-      h("button", { type: "button", class: "row", onclick: () => load(`${path === "/" ? "" : path}/${e.name}`) }, icon("folder"), e.name))].filter(Boolean));
-      for (const svg of list.querySelectorAll("svg")) svg.style.width = "16px";
+      where.textContent = path;
+      const up = path === "/" ? null : h("button", { type: "button", class: "row", onclick: () => load(path.split("/").length > 2 ? path.slice(0, path.lastIndexOf("/")) : "/") }, icon("back"), "Terug");
+      list.replaceChildren(...[up, ...data.entries.filter((e) => e.dir).map((e) =>
+        h("button", { type: "button", class: "row", onclick: () => load(`${path === "/" ? "" : path}/${e.name}`) }, icon("folder"), e.name))].filter(Boolean));
     } catch (error) {
       if (next !== "/") load("/"); else toast(error.message, "error");
     }

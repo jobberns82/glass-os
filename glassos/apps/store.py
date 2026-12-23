@@ -1,5 +1,6 @@
 """Apps staan als map met docker-compose.yml en app.json."""
 import shutil
+import time
 from ..core import paths, store, validate
 from ..core.errors import Fout
 
@@ -74,4 +75,4 @@ def save_logo(name, data):
     if not logo_type(data):
         raise Fout("Gebruik een PNG, JPG, GIF, WebP of SVG als logo")
     (folder(name) / "logo").write_bytes(data)
-    set_meta(name, logo=meta(name).get("logo", 0) + 1)
+    set_meta(name, logo=max(int(time.time()), meta(name).get("logo", 0) + 1))  # uniek, want de browser bewaart het logo op dit nummer

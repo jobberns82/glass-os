@@ -98,15 +98,6 @@ class Fake(run.Runner):
                 return run.Result(1, "", "Error response from daemon: conflict: image has dependent child images")
             self.images = [i for i in self.images if args[3] != i["id"] and args[3] not in [f"{r}:{t}" for r, t in i["tags"]]]
             return run.Result(0, "")
-        if args[1] == "ps" and "-aq" in args:
-            return run.Result(0, "\n".join(self.used_images))
-        if args[1] == "inspect" and args[2:4] == ["-f", "{{.Image}}"]:
-            return run.Result(0, "\n".join(self.used_images))
-        if args[1] == "ps":
-            lines = [json.dumps({"Names": f"{app}-{s}-1", "State": "running", "Status": "Up 2 minutes", "Image": s,
-                                 "Labels": f"com.docker.compose.project={app},com.docker.compose.service={s}"})
-                     for app, services in self.containers.items() for s in services]
-            return run.Result(0, "\n".join(lines))
         if args[1] == "compose" and "config" in args:
             return run.Runner.run(self, args, timeout=60) if self.real_compose else run.Result(0, "")
         if args[1] == "compose" and "up" in args:
@@ -124,9 +115,10 @@ class Fake(run.Runner):
         if path == "/version":
             return {"Version": "0-nagebootst"}
         if path.startswith("/containers/json"):
-            return [{"Id": f"{app}-{s}", "Names": [f"/{app}-{s}-1"], "Image": s, "State": "running", "Status": "Up 2 minutes",
+            return [{"Id": f"{app}-{s}", "Names": [f"/{app}-{s}-1"], "Image": s, "ImageID": f"sha256:{s}", "State": "running", "Status": "Up 2 minutes",
                      "Labels": {"com.docker.compose.project": app, "com.docker.compose.service": s}}
-                    for app, services in self.containers.items() for s in services]
+                    for app, services in self.containers.items() for s in services] + [
+                        {"Id": f"los-{i}", "ImageID": i, "State": "exited", "Status": "Exited (0)"} for i in self.used_images]
         return {}
 
     real_compose = False

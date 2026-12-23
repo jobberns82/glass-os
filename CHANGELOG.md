@@ -1,5 +1,26 @@
 # Wijzigingen
 
+## 1.14.0
+Grote controle van alle onderdelen.
+
+Opgelost
+- Apps: het statusbolletje was een breed balkje geworden.
+- Bestanden: na een mislukte taak verdween de selectie steeds. Een half gekopieerd bestand blijft niet meer achter.
+- Instellingen: een fout huidig wachtwoord geeft nu een melding in plaats van de pagina opnieuw te laden.
+- Updates: de keuze bij Terugdraaien sprong na een paar seconden terug.
+- Images opruimen: antwoordt Docker niet, dan wordt er niets verwijderd.
+- Rechten: een bestand dat een draaiende app intussen weghaalt, geeft geen onterechte melding meer.
+- Terminal: past in zijn vak en de verbinding sluit als de pagina wisselt.
+
+Lichter
+- Pagina's laden sneller: de browser bewaart de interface en de logo's, en de terminal wordt pas geladen als die nodig is.
+- Processen worden alleen gelezen zolang Taakbeheer open is.
+- Containers worden rechtstreeks bij Docker opgevraagd, zonder los programma per keer.
+
+Weergave
+- Logboek, shares en vensters passen op een telefoon. Een iPhone zoomt niet meer in bij het invullen van een veld.
+- Gelijke tussenruimtes, dezelfde terugknop overal en gelijke vakken bij een container.
+
 ## 1.13.0
 - Taakbeheer staat op een eigen pagina, te openen met de knop op de Monitor. Alle processen staan erin, ook die van het systeem en van containers, zodat een grootverbruiker altijd zichtbaar is.
 - Telefoon: namen in lijsten worden niet meer groter weergegeven als de telefoon gedraaid is.

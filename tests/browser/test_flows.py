@@ -365,5 +365,72 @@ def test_zoeken_naar_updates_laat_geen_melding_staan(page):
     page.wait_for_timeout(4000)
     assert not page.locator("main .panel, main div", has_text="Zoeken naar systeemupdates").count()
     page.goto(page.base + "#/monitor")
-    page.click(".status")                                          # niets aan de hand: ook geen leeg vak
+    page.click(".health")                                          # niets aan de hand: ook geen leeg vak
     assert page.locator(".mtiles").count() == 1 and not page.locator(".rows:visible:empty").count()
+
+
+def test_statusbolletje_van_een_app_is_rond(page):
+    sign_in(page)
+    from glassos.apps import store
+    store.save("demo", "services:\n  demo:\n    image: nginx\n")
+    page.goto(page.base + "#/apps")
+    page.wait_for_selector(".tile .dot")
+    box = page.locator(".tile .dot").bounding_box()
+    assert abs(box["width"] - box["height"]) < 1, box
+
+
+def test_nergens_null_of_undefined(page):
+    sign_in(page)
+    for name in ("dashboard", "monitor", "monitor/taken", "apps", "schijven", "schijven/sdb", "gebruikers", "shares", "updates", "instellingen", "logboek"):
+        page.goto(page.base + "#/" + name)
+        page.wait_for_selector("main h1")
+        page.wait_for_timeout(500)
+        words = page.locator("main").inner_text().split()
+        assert not {"null", "undefined", "NaN", "[object"} & set(words), name
+
+
+def test_selectie_blijft_na_mislukte_bestandstaak(page):
+    from glassos.core import jobs, paths
+    from glassos.core.errors import Fout
+    (paths.p("/mnt/Data") / "map").mkdir(parents=True)
+    sign_in(page)
+
+    def mislukt(job):
+        raise Fout("De schijf is vol")
+    jobs.start("bestanden", "Kopiëren", mislukt)
+    page.goto(page.base + "#/bestanden/" + "%2Fmnt%2FData")
+    page.wait_for_selector("text=De schijf is vol")
+    page.check("main input[type=checkbox]")
+    page.wait_for_timeout(3500)
+    assert page.is_checked("main input[type=checkbox]")
+    page.click("text=Sluiten")
+    page.wait_for_selector("text=De schijf is vol", state="detached")
+
+
+def test_keuze_bij_terugdraaien_blijft_staan(page):
+    import time
+    from glassos.system import selfupdate
+    old = list(selfupdate._cache)
+    selfupdate._cache[:] = [time.time(), [{"version": v, "notes": "", "url": "", "size": 1} for v in ("0.3.0", "0.2.0", "0.1.0")]]
+    try:
+        sign_in(page)
+        page.goto(page.base + "#/updates")
+        page.select_option("select[aria-label='Oudere versie']", "0.1.0")
+        page.wait_for_timeout(3800)
+        assert page.input_value("select[aria-label='Oudere versie']") == "0.1.0"
+    finally:
+        selfupdate._cache[:] = old
+
+
+def test_terminal_sluit_mee_met_de_pagina(page):
+    """xterm wordt pas opgehaald als het nodig is, en past in zijn vak."""
+    asked = []
+    page.on("request", lambda r: asked.append(r.url))
+    sign_in(page)
+    assert not [u for u in asked if "xterm" in u]
+    page.goto(page.base + "#/terminal")
+    page.wait_for_selector(".terminal .xterm-screen")
+    page.wait_for_timeout(500)
+    outer, inner = page.locator(".terminal").first.bounding_box(), page.locator(".xterm-screen").bounding_box()
+    assert inner["y"] + inner["height"] <= outer["y"] + outer["height"] + 1
+

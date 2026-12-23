@@ -21,7 +21,7 @@ class Job:
 
     def view(self):
         return {"key": self.key, "titel": self.title, "status": self.state,
-                "fout": self.error, "regels": self.lines[-200:], "meldingen": self.notes}
+                "fout": self.error, "meldingen": self.notes}
 
 
 def start(key, title, work):

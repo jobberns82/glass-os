@@ -6,7 +6,7 @@ from .server import COOKIE, Raw, route
 from ..apps import actions, appdata, backup, images, store as apps
 from ..core import jobs, log, paths, store
 from ..core.errors import Fout
-from ..system import (auth, files, metrics, monitor, packages, push, selfupdate, settings, shares, users, warnings)
+from ..system import (auth, files, metrics, monitor, packages, processes, push, selfupdate, settings, shares, users, warnings)
 
 
 @route("GET", "/api/session", public=True)
@@ -30,7 +30,7 @@ def logout(request):
 @route("GET", "/api/dashboard")
 def dashboard(request):
     found = actions.overview()
-    return {"live": monitor.brief(), "storage": metrics.storage(warnings.mounts()),
+    return {"live": monitor.brief(), "storage": metrics.storage(warnings.mounts(warnings.disks())),
             "apps": [{k: a[k] for k in ("name", "title", "url", "port", "logo", "state")} for a in found]}
 
 
@@ -65,7 +65,7 @@ def monitor_now(request):
 
 @route("GET", "/api/monitor/processes")
 def monitor_processes(request):
-    return {"processes": monitor.processes()}
+    return {"processes": processes.listing()}
 
 
 @route("GET", "/api/monitor/history")
@@ -75,7 +75,7 @@ def monitor_history(request):
 
 @route("POST", "/api/monitor/stop")
 def monitor_stop(request):
-    monitor.terminate(request.get("pid"), request.get("start"), bool(request.get("hard")))
+    processes.terminate(request.get("pid"), request.get("start"), bool(request.get("hard")))
 
 
 @route("GET", "/api/users")

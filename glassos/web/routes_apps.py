@@ -43,7 +43,7 @@ def logo(request):
     data = (store.folder(request.args[0]) / "logo").read_bytes() if store.meta(request.args[0]).get("logo") else b""
     if not data:
         raise Fout("Geen logo", 404)
-    return Raw(data, store.logo_type(data) or "application/octet-stream")
+    return Raw(data, store.logo_type(data) or "application/octet-stream", keep=True)
 
 
 def parse_response(text, **extra):
@@ -165,3 +165,10 @@ def clear(request):
 @route("GET", "/api/jobs")
 def all_jobs(request):
     return {"jobs": jobs.views()}
+
+
+@route("GET", "/api/jobs/output")
+def output(request):
+    """De uitvoer van een taak, alleen als iemand die wil zien."""
+    job = jobs.get(request.query.get("key", ""))
+    return {"lines": job.lines[-200:] if job else []}

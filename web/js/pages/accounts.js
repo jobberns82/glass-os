@@ -9,7 +9,7 @@ export async function users(page) {
       (v) => post({ action: "create", ...v })), "primary")), h("div", { class: "panel glass" }, list));
   async function draw() {
     const data = await api("/api/users");
-    list.replaceChildren(...data.users.map((u) => h("div", { class: "row" }, h("b", { style: "width:180px" }, u.name), h("span", { class: "grow soft cut" }, u.full),
+    list.replaceChildren(...data.users.map((u) => h("div", { class: "row" }, h("b", { class: "first cut" }, u.name), h("span", { class: "grow soft cut" }, u.full),
       u.samba ? h("span", { class: "small soft" }, "share-wachtwoord ingesteld") : null,
       iconButton("edit", "Wijzigen", () => formDialog(u.name, [{ name: "full", label: "Volledige naam", value: u.full }, { name: "password", label: "Nieuw wachtwoord (leeg = niet wijzigen)", type: "password" }], "Opslaan",
         (v) => post({ action: "change", name: u.name, ...v }))),
@@ -38,9 +38,9 @@ export async function shares(page) {
       (!data.installed || !data.visible) && h("div", { class: "note" },
         data.installed ? "Shares zijn niet zichtbaar in het netwerk. " : "Voor shares is Samba nodig. ",
         h("button", { type: "button", class: "link", onclick: () => attempt(() => api("/api/install", { what: "samba" }), "Installeren gestart") }, "Installeren")),
-      data.job?.status !== "klaar" && jobNote(data.job)].filter(Boolean));
+      jobNote(data.job)].filter(Boolean));
     list.replaceChildren(...(data.shares.length ? data.shares.map((s) => h("div", { class: "row" },
-      h("b", { style: "width:180px" }, s.name), h("span", { class: "grow cut" }, s.path, h("div", { class: "small soft" }, `\\\\${data.host}\\${s.name}`)),
+      h("b", { class: "first cut" }, s.name), h("span", { class: "grow cut" }, s.path, h("div", { class: "small soft" }, `\\\\${data.host}\\${s.name}`)),
       h("span", { class: "small soft" }, [...s.write, ...s.read.map((u) => `${u} (lezen)`)].join(", ")),
       iconButton("edit", "Wijzigen", () => editShare(data, s, draw)),
       iconButton("trash", "Verwijderen", () => confirmDialog(`Share ${s.name} verwijderen`, "Alleen de share verdwijnt. De bestanden blijven staan.", "Verwijderen",
@@ -91,7 +91,7 @@ function manyShares(data, done) {
   const box = dialog("Meerdere mappen delen", h("div", { class: "stack" },
     h("div", { class: "small soft" }, "Elke gekozen map wordt een eigen share met de mapnaam als naam."), where, list,
     h("div", { class: "rows" }, rows),
-    h("label", { class: "check", style: "white-space:normal" }, own, "Eigenaar van lege of systeemmappen wijzigen naar schrijver")), [
+    h("label", { class: "check" }, own, "Eigenaar van lege of systeemmappen wijzigen naar schrijver")), [
     button("Opslaan", async () => {
       const paths = boxes.filter(([b]) => b.checked).map(([, p]) => p);
       const ok = await attempt(async () => {
@@ -114,7 +114,7 @@ function editShare(data, share, done) {
     try {
       const info = await api("/api/shares/inspect", { path: path.value, write: chosen("write") });
       state.replaceChildren(h("div", { class: "note" }, info.warning || info.note || `Eigenaar: ${info.owner}`,
-        info.warning ? h("label", { class: "check", style: "white-space:normal" }, own, "Eigenaar wijzigen naar schrijver (recursief)") : null));
+        info.warning ? h("label", { class: "check" }, own, "Eigenaar wijzigen naar schrijver (recursief)") : null));
     } catch (error) { state.replaceChildren(h("div", { class: "note error" }, error.message)); }
   }
   const box = dialog(share ? `Share ${share.name}` : "Nieuwe share", h("div", { class: "stack" },

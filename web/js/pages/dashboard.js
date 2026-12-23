@@ -1,5 +1,5 @@
 import { h, api, every, bytes, bits, meter } from "../core.js";
-import { spark } from "../chart.js";
+import { FORMAT, spark } from "../chart.js";
 import { logo, address } from "./apps.js";
 
 const card = (title, value, detail, chart) => h("div", { class: "panel glass stat" },
@@ -14,7 +14,7 @@ export default async function dashboard(page) {
     const live = data.live;
     const days = Math.floor(live.uptime / 86400);
     top.replaceChildren(
-      card("Processor", `${Math.round(live.cpu)}%`, `${live.threads} threads · belasting ${live.load.toFixed(2)}`, spark([live.spark.cpu], { max: 100 })),
+      card("Processor", `${Math.round(live.cpu)}%`, `${live.threads} threads · belasting ${FORMAT.load(live.load)}`, spark([live.spark.cpu], { max: 100 })),
       card("Geheugen", `${Math.round(live.mem)}%`, `${bytes(live.mem_used)} van ${bytes(live.mem_total)}`, spark([live.spark["mem.pct"]], { max: 100 })),
       card("Download", bits(live.down), live.address, spark([live.spark["net.down"]])),
       card("Upload", bits(live.up), `aan sinds ${days} d ${Math.floor(live.uptime / 3600) % 24} u`, spark([live.spark["net.up"]])));

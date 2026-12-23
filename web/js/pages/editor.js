@@ -93,8 +93,7 @@ export default async function editor(page, [name]) {
       if (!current) return;
       toolbar.replaceChildren(...actions(current).filter((a) => a[0] !== "edit").map((a) => iconButton(...a)));
       const job = data.jobs[`app:${name}`];
-      if (job && (job.status !== "klaar" || job.meldingen.length)) notes.replaceChildren(jobNote(job));
-      else if (job) notes.replaceChildren();
+      if (job) notes.replaceChildren(jobNote(job) || "");
     };
     attempt(refresh);
     every(page, 3000, refresh);

@@ -9,31 +9,28 @@ FULL = 90
 PROBLEMS = {"exited": "is gestopt", "dead": "is gestopt", "created": "is niet gestart", "restarting": "herstart steeds"}
 
 
-def mounts():
-    result = [("Systeem", "/")]
+def disks():
     try:
-        for disk in info.disks():
-            for part in disk["parts"]:
-                for mount in part["mounts"]:
-                    if mount.startswith(("/mnt/", "/media/", "/srv/")):
-                        result.append((mount.rsplit("/", 1)[-1], str(paths.p(mount))))
+        return info.disks()
     except Fout:
-        pass
-    return result
+        return []
+
+
+def mounts(found):
+    """(naam, pad) van de systeemschijf en alle aangekoppelde schijven."""
+    return [("Systeem", "/")] + [(mount.rsplit("/", 1)[-1], str(paths.p(mount))) for disk in found for part in disk["parts"]
+                                 for mount in part["mounts"] if mount.startswith(("/mnt/", "/media/", "/srv/"))]
 
 
 def current():
-    found = []
-    for item in metrics.storage(mounts()):
+    found, present = [], disks()
+    for item in metrics.storage(mounts(present)):
         if item["percent"] >= FULL:
             found.append({"tekst": f"{item['name']} is bijna vol ({item['percent']:.0f}%)", "link": "#/schijven"})
-    try:
-        for disk in info.disks():
-            state = smart.read(disk["path"])
-            if state.get("ondersteund") and not state.get("goed"):
-                found.append({"tekst": f"SMART-probleem op {disk['model']}", "link": f"#/schijven/{disk['name']}"})
-    except Fout:
-        pass
+    for disk in present:
+        state = smart.read(disk["path"])
+        if state.get("ondersteund") and not state.get("goed"):
+            found.append({"tekst": f"SMART-probleem op {disk['model']}", "link": f"#/schijven/{disk['name']}"})
     if not appdata.available():
         found.append({"tekst": f"De appdata-schijf {appdata.mountpoint()} is niet aangekoppeld", "link": "#/schijven"})
     if store.names():

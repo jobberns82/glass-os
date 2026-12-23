@@ -8,11 +8,7 @@ from ..core.errors import Fout
 
 def _used_ids():
     """Image-ids van alle containers, ook gestopte."""
-    ids = run.run(["docker", "ps", "-aq", "--no-trunc"], timeout=60).out.split()
-    if not ids:
-        return set()
-    result = run.run(["docker", "inspect", "-f", "{{.Image}}", *ids], timeout=60)
-    return set(result.out.split())
+    return {item["ImageID"] for item in run.api("/containers/json?all=1")}  # antwoordt Docker niet: Fout, dus er wordt niets opgeruimd
 
 
 def _wanted_refs():

@@ -1,8 +1,10 @@
 """HTTP-server: routes, sessie, Origin-controle en statische bestanden."""
+import hashlib
 import json
 import mimetypes
 import re
 import socket
+import sys
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, urlsplit
@@ -37,8 +39,10 @@ class Request:
 
 
 class Raw:
-    def __init__(self, data, content_type, filename=None):
-        self.data, self.content_type, self.filename = data, content_type, filename
+    """Antwoord dat geen JSON is. keep: het adres verandert mee met de inhoud, dus de browser mag het bewaren."""
+
+    def __init__(self, data, content_type, filename=None, keep=False):
+        self.data, self.content_type, self.filename, self.keep = data, content_type, filename, keep
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -59,11 +63,12 @@ class Handler(BaseHTTPRequestHandler):
         hosts = {self.headers.get("Host"), self.headers.get("X-Forwarded-Host")}
         return bool(origin) and origin in hosts
 
-    def send(self, status, data, content_type="application/json", headers=()):
+    def send(self, status, data, content_type="application/json", headers=(), cache="no-store"):
         self.send_response(status)
         self.send_header("Content-Type", content_type)
-        self.send_header("Content-Length", str(len(data)))
-        self.send_header("Cache-Control", "no-store")
+        if status != 304:  # een 304 heeft geen inhoud en mag dus geen lengte 0 melden
+            self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", cache)
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("X-Frame-Options", "DENY")
         self.send_header("Referrer-Policy", "no-referrer")
@@ -126,7 +131,8 @@ class Handler(BaseHTTPRequestHandler):
                 headers = [("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; sandbox")]
                 if result.filename:
                     headers.append(("Content-Disposition", f'attachment; filename="{result.filename}"'))
-                return self.send(200, result.data, result.content_type, headers)
+                return self.send(200, result.data, result.content_type, headers,
+                                 "private, max-age=31536000, immutable" if result.keep else "no-store")
             headers = [("Set-Cookie", request.cookie)] if request.cookie else []
             return self.json(200, result if result is not None else {"ok": True}, headers)
         self.json(404, {"error": "Niet gevonden"})
@@ -138,7 +144,11 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(404, b"Niet gevonden", "text/plain")
         kind = mimetypes.guess_type(target.name)[0] or "application/octet-stream"
         kind = {".js": "text/javascript", ".webmanifest": "application/manifest+json"}.get(target.suffix, kind)
-        self.send(200, target.read_bytes(), kind)
+        # De browser vraagt elke keer of het bestand nog hetzelfde is; zo ja, dan hoeft het niet opnieuw over de lijn.
+        data = target.read_bytes()
+        tag = f'"{hashlib.sha256(data).hexdigest()[:20]}"'
+        same = self.headers.get("If-None-Match") == tag
+        self.send(304 if same else 200, b"" if same else data, kind, [("ETag", tag)], "no-cache")
 
     def websocket(self, query):
         user = auth.user(self.token())
@@ -162,6 +172,11 @@ class Handler(BaseHTTPRequestHandler):
 class Server(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = True
+
+    def handle_error(self, request, client_address):
+        """Een browser die de verbinding verbreekt (pagina dicht, telefoon op slot) is geen fout."""
+        if not isinstance(sys.exc_info()[1], (ConnectionError, TimeoutError)):
+            super().handle_error(request, client_address)
 
 
 class DualStack(Server):

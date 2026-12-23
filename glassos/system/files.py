@@ -124,8 +124,10 @@ def paste(sources, destination, move):
                         shutil.copy2(item, target, follow_symlinks=False)
                     adopt(target, folder)
             except (OSError, shutil.Error) as error:
-                if not move and target.is_dir():
+                if not move and target.is_dir() and not target.is_symlink():
                     shutil.rmtree(target, ignore_errors=True)
+                elif not move:
+                    target.unlink(missing_ok=True)
                 raise Fout(f"{item.name}: {getattr(error, 'strerror', None) or 'plakken mislukt'}") from None
         log.add("bestanden", f"{len(items)} item(s) {'verplaatst' if move else 'gekopieerd'} naar {destination}")
 

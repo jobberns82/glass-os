@@ -3,35 +3,35 @@ import subprocess
 import time
 import pytest
 from glassos.core.errors import Fout
-from glassos.system import monitor
+from glassos.system import monitor, processes, sensors
 
 STAT_OLD = "cpu  100 0 100 700 100 0 0 0\ncpu0 50 0 50 350 50 0 0 0\ncpu1 50 0 50 350 50 0 0 0\nintr 1\n"
 STAT_NEW = "cpu  300 0 300 1200 200 0 0 0\ncpu0 150 0 150 600 100 0 0 0\ncpu1 200 0 200 500 100 0 0 0\nintr 2\n"
 
 
 def test_processor_per_kern():
-    old, new = monitor.parse_stat(STAT_OLD), monitor.parse_stat(STAT_NEW)
+    old, new = sensors.parse_stat(STAT_OLD), sensors.parse_stat(STAT_NEW)
     assert sorted(old) == ["cpu", "cpu0", "cpu1"]
-    totaal = monitor.usage(old["cpu"], new["cpu"])
+    totaal = sensors.usage(old["cpu"], new["cpu"])
     assert totaal == {"total": 40.0, "user": 20.0, "system": 20.0, "iowait": 10.0}
-    assert monitor.usage(old["cpu0"], new["cpu0"])["total"] == 40.0
-    assert monitor.usage(old["cpu1"], new["cpu1"])["total"] == 60.0
-    assert monitor.usage(old["cpu"], old["cpu"])["total"] == 0.0  # geen verschil in tijd, geen deling door nul
+    assert sensors.usage(old["cpu0"], new["cpu0"])["total"] == 40.0
+    assert sensors.usage(old["cpu1"], new["cpu1"])["total"] == 60.0
+    assert sensors.usage(old["cpu"], old["cpu"])["total"] == 0.0  # geen verschil in tijd, geen deling door nul
 
 
 def test_geheugen_lezen():
-    info = monitor.parse_meminfo("MemTotal: 1000 kB\nMemAvailable: 400 kB\nCached: 100 kB\nSReclaimable: 20 kB\nBuffers: 5 kB\nSwapTotal: 200 kB\nSwapFree: 150 kB\n")
-    mem = monitor.memory(info)
+    info = sensors.parse_meminfo("MemTotal: 1000 kB\nMemAvailable: 400 kB\nCached: 100 kB\nSReclaimable: 20 kB\nBuffers: 5 kB\nSwapTotal: 200 kB\nSwapFree: 150 kB\n")
+    mem = sensors.memory(info)
     assert (mem["total"], mem["used"], mem["percent"]) == (1024000, 614400, 60.0)
     assert mem["cached"] == 120 * 1024 and mem["swap_used"] == 50 * 1024
 
 
 def test_netwerk_en_schijven_zonder_virtueel():
-    net = monitor.parse_net("Inter-|\n face |\n  lo: 5 0 0 0 0 0 0 0 7 0\neth0: 10 0 0 0 0 0 0 0 20 0\nveth1: 1 0 0 0 0 0 0 0 1 0\ndocker0: 1 0 0 0 0 0 0 0 1 0\n")
+    net = sensors.parse_net("Inter-|\n face |\n  lo: 5 0 0 0 0 0 0 0 7 0\neth0: 10 0 0 0 0 0 0 0 20 0\nveth1: 1 0 0 0 0 0 0 0 1 0\ndocker0: 1 0 0 0 0 0 0 0 1 0\n")
     assert net == {"eth0": {"rx": 10, "tx": 20}}
     text = ("   8       0 sda 1 0 100 0 2 0 200 0 0 50 0\n   8       1 sda1 1 0 100 0 2 0 200 0 0 50 0\n"
             " 259       0 nvme0n1 1 0 10 0 1 0 20 0 0 5 0\n   7       0 loop0 1 0 1 0 0 0 0 0 0 0 0\n 253       0 dm-0 1 0 1 0 0 0 0 0 0 0 0\n")
-    assert monitor.parse_disks(text) == {"sda": {"read": 51200, "write": 102400, "ms": 50}, "nvme0n1": {"read": 5120, "write": 10240, "ms": 5}}
+    assert sensors.parse_disks(text) == {"sda": {"read": 51200, "write": 102400, "ms": 50}, "nvme0n1": {"read": 5120, "write": 10240, "ms": 5}}
 
 
 def test_geschiedenis_in_drie_bereiken():
@@ -72,17 +72,17 @@ def sys_tree(tmp_path, monkeypatch):
     put("class/drm/card0-HDMI-A-1/device/vendor", "0x1002\n")   # een aansluiting is geen kaart
     put("devices/system/cpu/cpu0/cpufreq/scaling_cur_freq", "3000000\n")
     put("devices/system/cpu/cpu1/cpufreq/scaling_cur_freq", "4000000\n")
-    monkeypatch.setattr(monitor, "SYS", str(tmp_path))
+    monkeypatch.setattr(sensors, "SYS", str(tmp_path))
     return tmp_path
 
 
 def test_sensoren_zonder_schijfsensor(sys_tree):
-    temps, fans = monitor.hwmon()
+    temps, fans = sensors.hwmon()
     assert [(t["key"], t["value"]) for t in temps] == [("temp.k10temp.Tctl", 54.25), ("temp.nvme.Composite", 41.85)]
     assert fans == [{"key": "fan.nvme.1", "chip": "nvme", "label": "Ventilator 1", "value": 1200}]
-    assert monitor.cpu_temp(temps) == 54.25
-    assert monitor.cpu_temp([]) is None
-    assert monitor.frequency() == 3500
+    assert sensors.cpu_temp(temps) == 54.25
+    assert sensors.cpu_temp([]) is None
+    assert sensors.frequency() == 3500
 
 
 def test_hardware_uit_de_firmware(sys_tree):
@@ -94,11 +94,11 @@ def test_hardware_uit_de_firmware(sys_tree):
     put("class/dmi/id/sys_vendor", "To Be Filled By O.E.M.\n")   # fabrieksvulling telt niet
     put("class/dmi/id/bios_version", "P3.20\n")
     put("class/dmi/id/bios_date", "01/05/2022\n")
-    assert monitor.hardware() == {"board": "ASRock B550M", "product": "", "bios": "P3.20 · 01/05/2022"}
+    assert sensors.hardware() == {"board": "ASRock B550M", "product": "", "bios": "P3.20 · 01/05/2022"}
 
 
 def test_gpu_amd(sys_tree):
-    [gpu] = monitor.gpus()
+    [gpu] = sensors.gpus()
     assert (gpu["busy"], gpu["vram_used"], gpu["vram_total"], gpu["temp"], gpu["power"], gpu["index"]) == (37, 1000, 4000, 48.0, 12.5, 0)
 
 
@@ -113,19 +113,19 @@ def proc_tree(tmp_path, monkeypatch):
     process(10, "naam met spaties", 100, 7, "/usr/bin/naam met spaties\0--vlag")
     process(11, "kort", 0, 8, "kort")
     process(12, "kworker", 0, 9)   # zonder opdrachtregel: een kernelthread
-    monkeypatch.setattr(monitor, "PROC", str(tmp_path))
+    monkeypatch.setattr(sensors, "PROC", str(tmp_path))
     return process
 
 
 def test_processen_en_verbruik(proc_tree, monkeypatch):
-    monkeypatch.setattr(monitor.os, "sysconf", lambda name: 100 if name == "SC_CLK_TCK" else 4096)
-    eerst = monitor.read_processes()
+    monkeypatch.setattr(processes.os, "sysconf", lambda name: 100 if name == "SC_CLK_TCK" else 4096)
+    eerst = processes.scan()
     assert sorted(eerst) == [10, 11]
-    assert eerst[10]["name"] == "naam met spaties" and eerst[10]["threads"] == 3 and eerst[10]["mem"] == 5 * 4096
+    assert eerst[10]["name"] == "naam met spaties" and eerst[10]["mem"] == 5 * 4096
     assert eerst[10]["cmd"] == "/usr/bin/naam met spaties --vlag"
     proc_tree(10, "naam met spaties", 200, 7, "/usr/bin/naam met spaties")
-    tweede = monitor.read_processes()
-    lijst = monitor.with_cpu(eerst, tweede, 2.0, 2)   # 100 ticks = 1 s processortijd in 2 s op 2 kernen
+    tweede = processes.scan()
+    lijst = processes.with_cpu(eerst, tweede, 2.0, 2)   # 100 ticks = 1 s processortijd in 2 s op 2 kernen
     assert lijst[0]["pid"] == 10 and lijst[0]["cpu"] == 25.0 and lijst[1]["cpu"] == 0.0
     assert [p["system"] for p in lijst] == [monitor.os.getuid() < 1000] * 2
 
@@ -133,25 +133,25 @@ def test_processen_en_verbruik(proc_tree, monkeypatch):
 def test_beeindigen_alleen_hetzelfde_proces(root):
     kind = subprocess.Popen(["sleep", "60"])
     try:
-        begin = monitor.start_of(kind.pid)
+        begin = processes.start_of(kind.pid)
         assert begin
         with pytest.raises(Fout, match="al gestopt"):
-            monitor.terminate(kind.pid, begin + 1)       # een ander proces met dit nummer: niet aanraken
+            processes.terminate(kind.pid, begin + 1)       # een ander proces met dit nummer: niet aanraken
         assert kind.poll() is None
-        monitor.terminate(kind.pid, begin)
+        processes.terminate(kind.pid, begin)
         assert kind.wait(5) != 0
     finally:
         kind.kill()
         kind.wait()
     with pytest.raises(Fout, match="al gestopt"):
-        monitor.terminate(kind.pid, begin)
+        processes.terminate(kind.pid, begin)
 
 
 def test_beeindigen_weigert_systeem_en_onzin():
     import os
     for pid in (0, 1, os.getpid(), "x", None):
         with pytest.raises(Fout):
-            monitor.terminate(pid, 1)
+            processes.terminate(pid, 1)
 
 
 def test_meting_geeft_cijfers_en_geschiedenis(root):
@@ -161,7 +161,7 @@ def test_meting_geeft_cijfers_en_geschiedenis(root):
     nu = monitor.snapshot()
     assert 0 <= nu["cpu"]["total"] <= 100 and nu["mem"]["total"] > 0 and nu["cpu"]["count"] >= 1
     assert len(nu["cpu"]["cores"]) == nu["cpu"]["count"] or nu["cpu"]["cores"]
-    assert monitor.processes()
+    assert processes.listing()
     geschiedenis = monitor.history("cpu,mem")
     assert "cpu" in geschiedenis["series"] and "mem.pct" in geschiedenis["series"]
     assert set(geschiedenis["ranges"]) == {"5m", "1u", "24u"}
@@ -227,3 +227,20 @@ def test_docker_antwoordt_niet(root, monkeypatch, tmp_path):
     assert not warnings.current()                                   # zonder apps is Docker niet nodig
     store.save("demo", "services:\n  a:\n    image: x\n")
     assert [w["tekst"] for w in warnings.current()] == ["Docker antwoordt niet"]
+
+
+def test_processen_worden_alleen_op_verzoek_gelezen(proc_tree, monkeypatch):
+    klok = [1000.0]
+    monkeypatch.setattr(processes.time, "monotonic", lambda: klok[0])
+    monkeypatch.setattr(processes.time, "sleep", lambda s: klok.__setitem__(0, klok[0] + s))
+    monkeypatch.setattr(processes, "_last", {})
+    for name in ("_latest", "_prev", "_series"):                    # de verzonnen cijfers blijven in deze test
+        monkeypatch.setattr(monitor, name, {})
+    monitor._sample()
+    assert not processes._last                                      # de achtergrondmeting laat processen met rust
+    eerste = processes.listing()
+    assert len(eerste) == 2 and klok[0] == 1000.5                   # eerste keer: twee metingen kort na elkaar
+    klok[0] += 1
+    assert processes.listing() is eerste                            # vlak erna: zelfde antwoord
+    klok[0] += 5
+    assert processes.listing() is not eerste and klok[0] == 1006.5

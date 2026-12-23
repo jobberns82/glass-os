@@ -1,5 +1,5 @@
 // Schil: inloggen, zijbalk, meldingen en routes.
-import { h, icon, api, attempt, button, iconButton, themeSwitch, every, dialog } from "./core.js";
+import { h, icon, api, attempt, button, themeSwitch, every } from "./core.js";
 import dashboard from "./pages/dashboard.js";
 import apps from "./pages/apps.js";
 import editor from "./pages/editor.js";
@@ -67,7 +67,8 @@ function shell() {
   const route = () => {
     if (location.hash === "#/taakbeheer") return location.replace("#/monitor/taken");  // oude bladwijzers
     const [id = "dashboard", ...rest] = location.hash.replace(/^#\//, "").split("/");
-    document.querySelectorAll("dialog, .menu").forEach((d) => d.remove());
+    document.querySelectorAll("dialog").forEach((d) => { d.close(); d.remove(); });  // sluiten verbreekt ook een open terminal
+    document.querySelector(".menu")?.remove();
     toggle(false);
     const page = h("section");
     view.replaceChildren(page);

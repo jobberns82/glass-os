@@ -25,6 +25,7 @@ def web(root):
         response = connection.getresponse()
         return response.status, dict(response.headers), response.read()
 
+    call.port = httpd.server_port
     yield call
     httpd.shutdown()
 
@@ -345,3 +346,47 @@ def test_monitor_beeindigen_wordt_gecontroleerd(web):
     assert web("POST", "/api/monitor/stop", {"pid": os.getpid(), "start": 1}, cookie=cookie)[0] == 400
     assert web("POST", "/api/monitor/stop", {"pid": "x"}, cookie=cookie)[0] == 400
     assert web("POST", "/api/monitor/stop", {"pid": 2, "start": 1}, origin=False, cookie=cookie)[0] == 403
+
+
+def test_bestanden_van_de_pagina_worden_niet_opnieuw_verstuurd(web):
+    status, headers, body = web("GET", "/js/app.js")
+    assert status == 200 and headers["Cache-Control"] == "no-cache" and body
+    connection = http.client.HTTPConnection("127.0.0.1", web.port)
+    for _ in range(2):                                              # de verbinding blijft bruikbaar na een 304
+        connection.request("GET", "/js/app.js", headers={"If-None-Match": headers["ETag"]})
+        answer = connection.getresponse()
+        assert answer.status == 304 and answer.read() == b""
+
+
+def test_fout_huidig_wachtwoord_logt_niet_uit(web):
+    cookie = sign_in(web)
+    status, _, body = web("POST", "/api/password", {"old": "verkeerd", "new": "nieuwwachtwoord"}, cookie=cookie)
+    assert status == 400 and "huidige wachtwoord" in json.loads(body)["error"]
+
+
+def test_uitvoer_van_een_taak_alleen_op_verzoek(web):
+    from glassos.core import jobs
+    cookie = sign_in(web)
+    jobs.start("proef", "Proef", lambda job: job.line("regel 1")).thread.join(5)
+    _, _, body = web("GET", "/api/jobs", cookie=cookie)
+    assert "regel 1" not in body.decode()
+    _, _, body = web("GET", "/api/jobs/output?key=proef", cookie=cookie)
+    assert json.loads(body) == {"lines": ["regel 1"]}
+
+
+def test_mislukte_kopie_laat_geen_half_bestand_achter(root, monkeypatch):
+    from glassos.core import paths
+    from glassos.system import files
+    map_ = paths.p("/mnt/Data")
+    (map_ / "doel").mkdir(parents=True)
+    (map_ / "film.mkv").write_text("inhoud")
+
+    def vol(source, target, **_):
+        open(target, "w").write("half")
+        raise OSError(28, "No space left on device")
+    monkeypatch.setattr(files.shutil, "copy2", vol)
+    job = files.paste(["/mnt/Data/film.mkv"], "/mnt/Data/doel", False)
+    job.thread.join(5)
+    assert job.state == "mislukt" and list((map_ / "doel").iterdir()) == []
+    assert (map_ / "film.mkv").read_text() == "inhoud"
+

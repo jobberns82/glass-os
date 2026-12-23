@@ -34,15 +34,18 @@ export default async function updates(page) {
     await api("/api/app-updates/check", {});
     await draw(true);
   }))), notes, own, system, apps);
-  let busy = false;
+  let busy = false, shown = "";
   async function draw(fresh) {
     const data = await api(`/api/updates${fresh ? "?fresh=1" : ""}`);
+    const signature = JSON.stringify(data);
+    if (signature === shown) return;  // niets nieuws: een geopende keuzelijst blijft staan
+    shown = signature;
     const g = data.glassos;
     const was = busy;
     busy = data.job?.status === "bezig";
     // Klaar is een korte melding; alleen bezig en mislukt blijven staan.
     if (was && data.job?.status === "klaar") toast(`${data.job.titel}: klaar`);
-    notes.replaceChildren(data.job && data.job.status !== "klaar" ? jobNote(data.job) : "");
+    notes.replaceChildren(jobNote(data.job) || "");
     const older = h("select", { style: "width:auto", "aria-label": "Oudere versie" }, g.older.map((v) => h("option", { value: v }, v)));
     if (g.previous) older.value = g.previous;
     own.replaceChildren(h("h2", {}, "glassOS"), h("div", { class: "rows" },
@@ -69,5 +72,5 @@ export default async function updates(page) {
       }) : h("div", { class: "row" }, h("span", { class: "grow soft" }, "Alle apps zijn actueel"))));
   }
   await draw();
-  every(page, 3000, draw);
+  every(page, 3000, () => draw());
 }

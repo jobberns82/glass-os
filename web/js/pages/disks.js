@@ -1,5 +1,5 @@
 // Elke schijf een eigen veld; alles verder op de pagina van die schijf.
-import { h, api, attempt, button, iconButton, dialog, confirmDialog, every, bytes, meter, jobNote, toast } from "../core.js";
+import { h, api, attempt, button, icon, dialog, confirmDialog, every, bytes, meter, jobNote, toast } from "../core.js";
 
 const health = (d) => d.health === false ? h("span", { style: "color:var(--red)" }, "SMART-probleem") : d.health ? "gezond" : "";
 
@@ -38,13 +38,13 @@ async function detail(page, name) {
   const body = h("div");
   const notes = h("div");
   const title = h("h1", { class: "grow" }, name);
-  page.append(h("div", { class: "head" }, h("a", { class: "btn", href: "#/schijven" }, "Terug"), title), notes, body);
+  page.append(h("div", { class: "head" }, h("a", { class: "icon", href: "#/schijven", title: "Terug", "aria-label": "Terug" }, icon("back")), title), notes, body);
   let wasBusy = false;
   const draw = async () => {
     const data = await api(`/api/disks/${name}`);
     const d = data.disk, s = data.smart;
     title.textContent = d.model;
-    notes.replaceChildren(jobNote(data.job) || "");
+    notes.replaceChildren(jobNote(data.job, async () => { await api("/api/jobs/clear", { key: "schijf" }); await draw(); }) || "");
     wasBusy = data.job?.status === "bezig";
     const start = async (path, payload) => { await api(path, payload); setTimeout(() => attempt(draw), 700); };
     const partRow = (p) => {
@@ -139,7 +139,7 @@ function format(d, start) {
     h("dl", { class: "kv" }, [["Schijf", d.path], ["Model", d.model], ["Serienummer", d.serial || "onbekend"], ["Grootte", bytes(d.size)], ["Aangekoppeld", "nee"], ["Wordt gewist", erase], ["Nieuw", "GPT met ext4"]]
       .map(([k, v]) => [h("dt", {}, k), h("dd", {}, v)])),
     rows, h("button", { type: "button", class: "link", onclick: addPart }, "+ partitie"),
-    d.data ? h("label", { class: "check", style: "white-space:normal" }, data, "Ik begrijp dat op deze schijf data staat en dat die definitief verdwijnt.") : null,
+    d.data ? h("label", { class: "check" }, data, "Ik begrijp dat op deze schijf data staat en dat die definitief verdwijnt.") : null,
     h("label", { class: "field" }, d.serial ? "Typ de laatste vier tekens van het serienummer" : `Typ de tekens ${d.code}`, code)), [
     button("Annuleren", () => box.close()),
     button("Alles wissen en formatteren", async () => {

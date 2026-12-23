@@ -1,5 +1,4 @@
 """Docker-handelingen voor apps, altijd als achtergrondtaak."""
-import json
 from . import appdata, rights, store
 from ..compose import model, validate as compose_check, variables, yamltext as y
 from ..core import jobs, log, paths, run
@@ -146,21 +145,19 @@ def save(name, text, meta, new):
 
 
 def containers():
-    """Alle containers per compose-project."""
-    result = run.run(["docker", "ps", "-a", "--no-trunc", "--format", "{{json .}}"], timeout=30)
+    """Alle containers per compose-project. Leeg als Docker niet antwoordt."""
+    try:
+        listing = run.api("/containers/json?all=1")
+    except Fout:
+        return {}
     projects = {}
-    for line in result.out.splitlines() if result.ok else []:
-        try:
-            item = json.loads(line)
-        except ValueError:
-            continue
-        labels = dict(part.split("=", 1) for part in item.get("Labels", "").split(",") if "=" in part)
+    for item in listing:
+        labels = item.get("Labels") or {}
         project = labels.get("com.docker.compose.project")
         if project:
             projects.setdefault(project, []).append({
-                "name": item.get("Names", ""), "service": labels.get("com.docker.compose.service", ""),
-                "state": item.get("State", ""), "status": item.get("Status", ""),
-                "image": item.get("Image", "")})
+                "name": (item.get("Names") or [item["Id"][:12]])[0].lstrip("/"), "service": labels.get("com.docker.compose.service", ""),
+                "state": item.get("State", ""), "status": item.get("Status", ""), "image": item.get("Image", "")})
     return projects
 
 

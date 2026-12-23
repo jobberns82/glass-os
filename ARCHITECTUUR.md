@@ -41,6 +41,12 @@ tests (Chromium, Firefox en WebKit), dan komt er een release `vX.Y.Z`.
 - Lege aankoppelmappen zijn vergrendeld (`chattr +i`), zodat Docker niets op de
   systeemschijf kan aanmaken als een schijf ontbreekt. Docker wacht bij het opstarten
   op de appdata-schijf.
-- App-updates worden gevonden door de nieuwe image alvast te downloaden en te vergelijken.
+- App-updates: glassOS vraagt de registry om de digest van de nieuwste image en vergelijkt die. Kan dat niet
+  (privé-image), dan haalt het de image op en vergelijkt daarmee.
+- Containers lezen gaat rechtstreeks via de Docker-socket (`core/dockerapi.py`, alleen GET); alles wat iets
+  verandert gaat via `docker` en `docker compose`.
+- Monitor: `sensors.py` leest /proc en /sys, `monitor.py` meet op de achtergrond en bewaart 24 uur in het geheugen,
+  `processes.py` leest processen alleen zolang Taakbeheer open is. Slapende schijven worden niet gewekt.
+- De browser bewaart bestanden van de interface en vraagt alleen of ze veranderd zijn (ETag). Logo's hebben een uniek nummer.
 - Shares schrijven als de eigenaar van de gedeelde map (`force user`), zodat bestaande
   bestanden niet aangepast hoeven te worden.

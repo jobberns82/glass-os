@@ -44,10 +44,7 @@ export default async function files(page, [start]) {
       ...parts.flatMap((p, i) => [h("span", { class: "soft" }, "/"), h("button", { type: "button", class: "link", onclick: () => open(`/${parts.slice(0, i + 1).join("/")}`) }, p)]));
     list.replaceChildren(...(data.entries.length ? data.entries.map((e) => {
       const box = path === "/" ? null : h("input", { type: "checkbox", "aria-label": `${e.name} selecteren`, onchange: (ev) => ev.target.checked ? selected.add(e.name) : selected.delete(e.name) });
-      const symbol = icon(e.dir ? "folder" : "file");
-      symbol.style.width = "17px";
-      symbol.style.height = "17px";
-      return h("div", { class: "row" }, box, symbol,
+      return h("div", { class: "row" }, box, icon(e.dir ? "folder" : "file"),
         e.dir ? h("button", { type: "button", class: "grow cut", style: "text-align:left", onclick: () => open(full(e.name)) }, e.name) : h("span", { class: "grow cut" }, e.name),
         h("span", { class: "small soft" }, e.dir ? "" : bytes(e.size)),
         h("span", { class: "small soft", style: "width:90px;text-align:right" }, e.mtime ? new Date(e.mtime * 1000).toLocaleDateString("nl-NL") : ""));
@@ -55,13 +52,19 @@ export default async function files(page, [start]) {
     bar();
   }
   const open = (next) => { path = next; attempt(draw); };
+  const clear = () => api("/api/jobs/clear", { key: "bestanden" });
+  let before = "";
   async function poll() {
-    const { jobs } = await api("/api/jobs");
-    const job = jobs.bestanden;
-    notes.replaceChildren(job && job.status !== "klaar" ? jobNote(job) : "");
-    if (job && job.status !== "bezig") await draw();
-    if (job && job.status === "klaar") await api("/api/jobs/clear", { key: "bestanden" });
+    const job = (await api("/api/jobs")).jobs.bestanden;
+    const now = job?.status || "";
+    if (now === before) return;
+    before = now;
+    notes.replaceChildren(jobNote(job, async () => { await clear(); await poll(); }) || "");
+    // Alleen verversen als een taak net afgelopen is; anders raak je steeds je selectie kwijt.
+    if (now === "klaar") { await clear(); before = ""; }
+    if (now === "klaar" || now === "mislukt") await draw();
   }
   await draw();
-  every(page, 1500, async () => { const { jobs } = await api("/api/jobs"); if (jobs.bestanden) await poll(); });
+  await poll();
+  every(page, 1500, poll);
 }

@@ -36,7 +36,12 @@ def set_timezone(zone):
 
 
 def change_password(name, old, new, address):
-    auth.checked(name, old, address)
+    try:
+        auth.checked(name, old, address)
+    except Fout as error:
+        if error.status != 401:  # 401 betekent voor de pagina: opnieuw inloggen
+            raise
+        raise Fout("Het huidige wachtwoord klopt niet") from None
     users.set_password(name, new)
     log.add("instellingen", "Eigen wachtwoord gewijzigd")
 

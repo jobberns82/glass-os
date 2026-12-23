@@ -127,3 +127,21 @@ def test_ontbrekende_map_buiten_appdata_krijgt_puid(tmp_path, owners):
     new = tmp_path / "srv/downloads/x"
     apply(compose(PUID.format(1000, 1000), f"{new}:/d"), tmp_path, bases=[str(tmp_path / "srv")])
     assert owners[str(new)] == (1000, 1000) and str(tmp_path / "srv") not in owners
+
+
+def test_bestand_dat_tijdens_het_werk_verdwijnt(tmp_path, monkeypatch):
+    """Een draaiende app ruimt zijn eigen tijdelijke bestanden op; dat is geen fout."""
+    import os
+    from glassos.apps import rights
+    (tmp_path / "blijft").write_text("x")
+    (tmp_path / "weg").write_text("x")
+    gezet = []
+
+    def chown(path, uid, gid):
+        gezet.append(os.path.basename(path))
+        if (tmp_path / "weg").exists():
+            (tmp_path / "weg").unlink()
+    monkeypatch.setattr(rights, "chown", chown)
+    rights._fix(str(tmp_path), 4242, 4242, set())
+    assert "blijft" in gezet and "weg" not in gezet
+

@@ -21,7 +21,7 @@ select {
   background-position: right 14px center, right 9px center; background-size: 5px 5px; background-repeat: no-repeat;
 }
 input:focus, select:focus, textarea:focus { border-color: var(--accent); }
-input[type="checkbox"] { width: auto; accent-color: var(--accent); }
+input[type="checkbox"] { width: auto; flex: none; accent-color: var(--accent); }
 input.need { border-color: var(--amber); }
 label.field { display: grid; gap: 3px; font-size: 12px; color: var(--soft); }
 label.field > input, label.field > select { font-size: 14px; color: var(--text); }
@@ -51,16 +51,24 @@ button { font: inherit; color: inherit; cursor: pointer; background: none; borde
 .side .burger { display: none; }
 main { padding: 16px 22px 40px; min-width: 0; max-width: 1500px; width: 100%; margin: 0 auto; }
 .head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; min-height: 34px; flex-wrap: wrap; }
-.head .grow, .row .grow { flex: 1; min-width: 0; }
+.head .grow, .row .grow, .banner .grow { flex: 1; min-width: 0; }
 
 .panel { padding: 12px 14px; margin-bottom: 12px; }
 .grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); margin-bottom: 12px; }
 .grid > .panel { margin: 0; }
+.panel p { margin: 0; }
+.panel > .head { margin-bottom: 6px; min-height: 0; }
+.panel > .head h2 { margin: 0; }
 .grid.cards { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 1fr; }
 .card { display: flex; flex-direction: column; gap: 10px; }
 .card > .foot { margin-top: auto; display: flex; gap: 8px; flex-wrap: wrap; }
 @media (max-width: 700px) { .grid.cards { grid-template-columns: minmax(0, 1fr); grid-auto-rows: auto; } }
 .rows > .row { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 3px 0; }
+.rows > button.row { width: 100%; text-align: left; }
+.rows > .row > svg { width: 17px; height: 17px; flex: none; }
+.rows > .row > .first { width: 180px; flex: none; }
+.rows > .row > .when { width: 140px; flex: none; }
+.rows > .row > .kind { width: 90px; flex: none; }
 .rows > .row + .row { border-top: 1px solid var(--line); }
 .cut { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--soft); opacity: .5; flex: none; }
@@ -84,6 +92,7 @@ main { padding: 16px 22px 40px; min-width: 0; max-width: 1500px; width: 100%; ma
 
 dialog { border: 1px solid var(--edge); border-radius: 16px; background: var(--menu); color: var(--text); padding: 18px; width: min(560px, 94vw); box-shadow: var(--shade); }
 dialog::backdrop { background: rgba(8, 12, 22, .4); }
+dialog label.check { white-space: normal; }
 dialog .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
 dialog form, .stack { display: grid; gap: 10px; }
 dialog pre, pre.log { max-height: 55vh; overflow: auto; margin: 0; padding: 10px; border-radius: 10px; background: var(--field); white-space: pre-wrap; word-break: break-word; }
@@ -112,7 +121,12 @@ dialog pre, pre.log { max-height: 55vh; overflow: auto; margin: 0; padding: 10px
   .side.open .items { display: flex; }
   .side .foot { margin: 6px 0 0; padding: 8px 2px 0; border-top: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; }
   main { padding: 12px 10px 40px; }
+  .rows > .row > .first { width: auto; max-width: 40%; }
+  .rows > .row.entry { flex-wrap: wrap; gap: 0 10px; }
+  .rows > .row.entry > .text { flex: 1 1 100%; overflow-wrap: anywhere; }
   .rows > .row.stack { flex-wrap: wrap; }
   .rows > .row.stack > .grow { flex: 1 1 100%; }
 }
+/* Een iPhone zoomt in op een veld met kleinere letters dan 16 px. */
+@media (pointer: coarse) { input, select, label.field > input, label.field > select { font-size: 16px; } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }

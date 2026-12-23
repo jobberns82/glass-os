@@ -1,5 +1,6 @@
 """Eigenaar van appdata gelijkzetten met PUID:PGID. Nooit chmod 777."""
 import os
+import stat
 from pathlib import Path
 from ..compose import model, variables as var, yamltext as y
 
@@ -75,17 +76,22 @@ def _make(path, uid, gid, base):
 
 
 def _fix(path, uid, gid, skip):
+    """Loopt de map door zonder snelkoppelingen te volgen. Een draaiende app mag intussen bestanden weghalen."""
     changed = 0
-    stack = [path]
+    folder, name = os.path.split(os.path.normpath(path))
+    stack = [os.path.join(os.path.realpath(folder), name)]  # echte paden, dus rechtstreeks te vergelijken met skip
     while stack:
         current = stack.pop()
-        info = os.lstat(current)
-        if info.st_uid != uid or info.st_gid != gid:
-            chown(current, uid, gid)
-            changed += 1
-        if os.path.isdir(current) and not os.path.islink(current):
-            with os.scandir(current) as entries:
-                stack += [e.path for e in entries if os.path.realpath(e.path) not in skip]
+        try:
+            info = os.lstat(current)
+            if info.st_uid != uid or info.st_gid != gid:
+                chown(current, uid, gid)
+                changed += 1
+            if stat.S_ISDIR(info.st_mode):
+                with os.scandir(current) as entries:
+                    stack += [e.path for e in entries if e.path not in skip]
+        except FileNotFoundError:
+            continue
     return changed
 
 

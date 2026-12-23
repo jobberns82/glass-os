@@ -141,8 +141,8 @@ export default async function apps(page) {
     const signature = JSON.stringify(data);
     if (signature === shown) return;
     shown = signature;
-    notes.replaceChildren(...Object.values(data.jobs).filter((j) => j.key.startsWith("app")).filter((j) => j.status !== "klaar" || j.meldingen.length)
-      .map((j) => jobNote(j, async () => { await api("/api/jobs/clear", { key: j.key }); shown = ""; draw(); })));
+    notes.replaceChildren(...Object.values(data.jobs).filter((j) => j.key.startsWith("app"))
+      .map((j) => jobNote(j, async () => { await api("/api/jobs/clear", { key: j.key }); shown = ""; draw(); })).filter(Boolean));
     for (const app of data.apps) {
       for (const outside of app.outside) {
         notes.append(h("div", { class: "note" }, `${app.title} gebruikt ${outside.pad} buiten de appdata. `,

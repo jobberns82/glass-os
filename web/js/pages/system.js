@@ -1,14 +1,14 @@
 // Logboek, instellingen en terminal.
-import { h, api, attempt, button, every, bytes, toast, dialog, confirmDialog, formDialog } from "../core.js";
+import { h, api, attempt, button, bytes, toast, dialog, confirmDialog, formDialog } from "../core.js";
 
 export async function log(page) {
   const list = h("div", { class: "rows" });
   page.append(h("div", { class: "head" }, h("h1", {}, "Logboek")), h("div", { class: "panel glass" }, list));
   const { entries } = await api("/api/log");
-  list.replaceChildren(...entries.map((e) => h("div", { class: "row" },
-    h("span", { class: "small soft", style: "width:140px;flex:none" }, new Date(e.tijd * 1000).toLocaleString("nl-NL", { dateStyle: "short", timeStyle: "medium" })),
-    h("span", { class: "small soft", style: "width:90px;flex:none" }, e.soort),
-    h("span", { style: e.niveau === "fout" ? "color:var(--red)" : "" }, e.tekst))));
+  list.replaceChildren(...entries.map((e) => h("div", { class: "row entry" },
+    h("span", { class: "small soft when" }, new Date(e.tijd * 1000).toLocaleString("nl-NL", { dateStyle: "short", timeStyle: "medium" })),
+    h("span", { class: "small soft kind" }, e.soort),
+    h("span", { class: "text", style: e.niveau === "fout" ? "color:var(--red)" : "" }, e.tekst))));
 }
 
 export async function settings(page) {
@@ -26,7 +26,7 @@ export async function settings(page) {
   const notify = h("div", { class: "stack" });
   drawNotify(notify);
   const cleaning = h("div", { class: "stack" });
-  drawImages(cleaning);
+  attempt(() => drawImages(cleaning));
   const card = (title, content, action) => h("div", { class: "panel glass card" }, h("h2", {}, title), content, h("div", { class: "foot" }, action));
   page.append(h("div", { class: "head" }, h("h1", {}, "Instellingen")), h("div", { class: "grid cards" },
     card("Servernaam", hostname, button("Opslaan", () => attempt(() => api("/api/settings", { hostname: hostname.value }), "Opgeslagen"))),
@@ -55,14 +55,15 @@ const fromBase64 = (text) => Uint8Array.from(atob(text.replace(/-/g, "+").replac
 // Ongebruikte Docker-images: alleen wat geen enkele container of app nodig heeft.
 async function drawImages(box) {
   const { items, total } = await api("/api/images");
-  box.replaceChildren(h("div", { class: "soft" }, items.length ? `${items.length} ongebruikt · ${bytes(total)}` : "Niets om op te ruimen"),
-    items.length ? h("div", { class: "foot" }, button("Opruimen", () => confirmDialog("Ongebruikte images verwijderen",
+  if (!items.length) return box.replaceChildren(h("div", { class: "soft" }, "Niets om op te ruimen"));
+  box.replaceChildren(h("div", { class: "soft" }, `${items.length} ongebruikt · ${bytes(total)}`),
+    h("div", { class: "foot" }, button("Opruimen", () => confirmDialog("Ongebruikte images verwijderen",
       `${items.length} images (${bytes(total)}) die geen enkele app gebruikt. Wat een app nodig heeft, blijft staan.`, "Verwijderen",
       async () => {
         const r = await api("/api/images/clean", {});
         toast(r.failed.length ? `${r.removed} verwijderd, ${r.failed.length} geweigerd door Docker: ${r.failed[0]}` : `${r.removed} images verwijderd, ${bytes(r.freed)} vrijgemaakt`, r.failed.length ? "error" : "");
         await drawImages(box);
-      }))) : null);
+      }))));
 }
 
 // Meldingen in de browser: per apparaat aan of uit.
@@ -117,12 +118,37 @@ function waitForServer() {
   setTimeout(check, 3000);
 }
 
-// Verbind een xterm met de server. Zonder container vraagt de server eerst het wachtwoord.
+// xterm is groot en alleen voor een terminal nodig, dus pas dan ophalen.
+let loading = null;
+const script = (src) => new Promise((resolve, reject) => {
+  document.head.append(h("script", { src, onload: resolve, onerror: () => reject(new Error("De terminal kon niet worden geladen")) }));
+});
+function loadXterm() {
+  if (!loading) {
+    const style = new Promise((resolve) => document.head.append(h("link", { rel: "stylesheet", href: "vendor/xterm.css", onload: resolve, onerror: resolve })));
+    loading = Promise.all([style, script("vendor/xterm.js").then(() => script("vendor/addon-fit.js"))]);
+    loading.catch(() => { loading = null; });
+  }
+  return loading;
+}
+
+// Verbind een xterm met de server. Zonder container vraagt de server eerst het wachtwoord. Geeft de functie om te stoppen.
 export function connect(box, container = "") {
+  let stop = null, stopped = false;
+  attempt(async () => {
+    await loadXterm();
+    if (!stopped) stop = open(box, container);
+  });
+  return () => { stopped = true; if (stop) stop(); stop = null; };
+}
+
+function open(box, container) {
   const term = new window.Terminal({ cursorBlink: true, fontSize: 13, theme: { background: "#10141f" } });
   const fit = new window.FitAddon.FitAddon();
   term.loadAddon(fit);
-  term.open(box);
+  const inner = h("div");  // zonder witruimte, anders past er een regel te veel in
+  box.append(inner);
+  term.open(inner);
   const socket = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws/terminal?container=${encodeURIComponent(container)}`);
   socket.binaryType = "arraybuffer";
   const send = (value) => socket.readyState === 1 && socket.send(JSON.stringify(value));

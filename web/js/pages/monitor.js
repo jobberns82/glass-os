@@ -90,7 +90,7 @@ function system(now) {
 const backLink = () => h("a", { class: "icon", href: "#/monitor", title: "Terug", "aria-label": "Terug" }, icon("back"));
 
 function overview(page) {
-  const status = h("button", { type: "button", class: "status" });
+  const status = h("button", { type: "button", class: "health" });
   const statusList = h("div", { class: "panel glass rows", hidden: true });
   status.onclick = () => { statusList.hidden = !statusList.hidden || !statusList.children.length; };
   const systemBox = h("dl", { class: "panel glass strip" });
@@ -241,7 +241,7 @@ async function detail(page, id, name) {
     const charts = section.charts.filter(Boolean).map((c) => { const made = chart(c); made.el.classList.add("panel", "glass"); built.push(made); return made.el; });
     if (!charts.length) continue;
     if (section.title) content.push(h("h2", { class: "section" }, section.title));
-    content.push(h("div", { class: `charts${section.wide ? " one" : ""}${section.cores ? " cores" : ""}` }, charts));
+    content.push(h("div", { class: `charts${section.wide ? " one" : section.cores ? " cores" : charts.length === 4 ? " two" : ""}` }, charts));
   }
   if (!built.length) content.push(h("div", { class: "panel glass soft" }, "Hier is niets te meten"));
   const ranges = h("div", { class: "segment", role: "group", "aria-label": "Periode" });

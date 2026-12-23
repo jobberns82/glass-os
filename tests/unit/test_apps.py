@@ -72,8 +72,6 @@ def test_update_gevonden(root, monkeypatch):
         if args[1:3] == ["image", "inspect"]:
             asked.append(args[-1])
             return run.Result(0, "sha256:new 1.2.0" if args[-1] == "nginx:latest" else "sha256:old 1.1.0")
-        if args[1] == "ps":  # na het ophalen toont docker ps het oude image-ID
-            return run.Result(0, original(args).out.replace('"Image":"nginx:latest"', '"Image":"sha256:old"'))
         return original(args)
 
     monkeypatch.setattr(root.fake, "docker", docker)
@@ -314,12 +312,22 @@ def test_verwijderde_app_laat_geen_map_achter(root):
 
 
 def test_waarschuwing_bij_container_die_niet_start(root):
-    import json
     from glassos.apps import store
-    from glassos.core import run
     from glassos.system import warnings
     store.save("demo", "services:\n  a:\n    image: x\n")
-    rij = {"Names": "demo-a-1", "State": "created", "Status": "Created", "Image": "x",
-           "Labels": "com.docker.compose.project=demo,com.docker.compose.service=a"}
-    root.fake.docker = lambda args: run.Result(0, json.dumps(rij) if args[1] == "ps" else "")
+    rij = {"Id": "a", "Names": ["/demo-a-1"], "State": "created", "Status": "Created", "Image": "x",
+           "Labels": {"com.docker.compose.project": "demo", "com.docker.compose.service": "a"}}
+    root.fake.api = lambda path: [rij] if path.startswith("/containers") else {}
     assert [w["tekst"] for w in warnings.current()] == ["demo: container a is niet gestart"]
+
+
+def test_niets_opruimen_als_docker_niet_antwoordt(root):
+    from glassos.apps import images
+    root.fake.images = [{"id": "sha256:draait", "tags": [("redis", "6")], "size": 700}]
+
+    def weg(path):
+        raise Fout("Docker antwoordt niet")
+    root.fake.api = weg
+    with pytest.raises(Fout, match="antwoordt niet"):               # anders lijkt alles ongebruikt
+        images.clean()
+    assert len(root.fake.images) == 1
