@@ -1,5 +1,8 @@
 # Wijzigingen
 
+## 1.15.2
+- Dashboard: een logo met een doorzichtige achtergrond krijgt geen grijs vlak meer achter zich.
+
 ## 1.15.1
 - Dashboard: alleen vastgezette apps staan er nog, als vierkante tegels. Zonder vastgezette apps kwamen eerst alle apps terug.
 

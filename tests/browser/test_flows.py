@@ -445,6 +445,9 @@ def test_dashboard_vastzetten_en_doorklikken(page):
     page.wait_for_selector("text=Staat vast op het dashboard")
     page.goto(page.base + "#/dashboard")
     page.wait_for_selector(".square:has-text('twee')")
+    kleur = page.evaluate("""() => { const i = document.querySelector(".square").appendChild(document.createElement("img"));
+        i.className = "logo"; const k = getComputedStyle(i).backgroundColor; i.remove(); return k; }""")
+    assert kleur == "rgba(0, 0, 0, 0)"                              # geen vlak achter een doorzichtig logo
     assert page.locator(".square").count() == 1
     vak = page.locator(".square").bounding_box()
     assert abs(vak["width"] - vak["height"]) < 1, vak
