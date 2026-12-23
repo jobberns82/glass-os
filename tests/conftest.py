@@ -27,6 +27,8 @@ def root(tmp_path, monkeypatch):
     smart._cache.clear()
     packages._known.clear()
     yield type("Server", (), {"path": tmp_path, "fake": fake})
+    for job in list(jobs._jobs.values()):                           # een taak die nog loopt hoort bij deze nagebootste server
+        job.thread.join(10)
     users.listing = real_listing
     run.use(real_runner)
 

@@ -322,8 +322,7 @@ def test_monitor_overzicht_en_grafieken(page):
     page.wait_for_selector(".containers a.mrow")
     assert page.locator(".containers a.mrow").count() == 2
     page.click("a:has-text('Taakbeheer')")
-    page.wait_for_selector(".processes .mrow")
-    assert page.locator(".processes .mrow").count() > 2             # alles staat er, niets verborgen
+    page.locator(".processes .mrow").nth(2).wait_for()              # kop en minstens twee processen; de eerste meting duurt even
     page.fill("input[type=search]", "zzzzzzzz")
     page.wait_for_selector("text=Geen processen gevonden")
     page.fill("input[type=search]", "")
