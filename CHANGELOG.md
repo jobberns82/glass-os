@@ -1,5 +1,8 @@
 # Wijzigingen
 
+## 1.15.3
+- Het logo staat op gelijke hoogte met de titel van de pagina.
+
 ## 1.15.2
 - Dashboard: een logo met een doorzichtige achtergrond krijgt geen grijs vlak meer achter zich.
 

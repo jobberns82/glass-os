@@ -39,7 +39,7 @@ button { font: inherit; color: inherit; cursor: pointer; background: none; borde
 
 .shell { display: grid; grid-template-columns: 196px 1fr; min-height: 100vh; }
 .side { position: sticky; top: 0; height: 100vh; padding: 12px 8px; margin: 0; border-radius: 0; border-width: 0 1px 0 0; display: flex; flex-direction: column; gap: 2px; overflow: auto; }
-.brand { display: flex; align-items: center; gap: 9px; font-weight: 700; font-size: 19px; padding: 2px 8px 12px; }
+.brand { display: flex; align-items: center; gap: 9px; font-weight: 700; font-size: 19px; padding: 4px 8px 10px; }
 .brand img { width: 34px; height: 34px; }
 .brand .thin { font-weight: 200; }
 .side a, .side .foot button.out { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 9px; color: var(--soft); }
