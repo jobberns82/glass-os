@@ -42,8 +42,8 @@ button { font: inherit; color: inherit; cursor: pointer; background: none; borde
 .brand { display: flex; align-items: center; gap: 9px; font-weight: 700; font-size: 19px; padding: 4px 8px 10px; }
 .brand img { width: 34px; height: 34px; }
 .brand .thin { font-weight: 200; }
-.side a, .side .foot button.out { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 9px; color: var(--soft); }
-.side a svg, .side button.out svg { width: 17px; height: 17px; }
+.side a, .side .foot button.out { display: flex; align-items: center; gap: 11px; padding: 8px 10px; font-size: 15px; border-radius: 9px; color: var(--soft); }
+.side a svg, .side button.out svg { width: 18px; height: 18px; }
 .side a:hover { background: var(--line); }
 .side a.active { background: var(--field); color: var(--text); font-weight: 600; }
 .side .foot { margin-top: auto; display: grid; gap: 8px; justify-items: start; padding: 8px 2px 0; }

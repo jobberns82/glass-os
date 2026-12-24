@@ -1,5 +1,8 @@
 # Wijzigingen
 
+## 1.15.4
+- Menu: iets grotere tekst en iconen, met iets meer ruimte tussen de items.
+
 ## 1.15.3
 - Het logo staat op gelijke hoogte met de titel van de pagina.
 
