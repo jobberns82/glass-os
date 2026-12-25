@@ -1,5 +1,10 @@
 # Wijzigingen
 
+## 1.15.5
+- Bijwerken gaat alleen nog via de pagina Updates. De knoppen daarvoor zijn weg bij Apps.
+- Apps: een beschikbare update is een klein blauw bolletje op de tegel, alleen als seintje.
+- De balk over een nieuwe versie van glassOS opent de pagina Updates.
+
 ## 1.15.4
 - Menu: iets grotere tekst en iconen, met iets meer ruimte tussen de items.
 

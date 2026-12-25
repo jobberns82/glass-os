@@ -81,6 +81,7 @@ main { padding: 16px 22px 40px; min-width: 0; max-width: 1500px; width: 100%; ma
 
 .banner { display: flex; align-items: center; gap: 10px; padding: 8px 14px; margin-bottom: 10px; }
 .banners.quiet .warn { display: none; }
+.banners.own .update { display: none; }
 .banner.warn { border-color: color-mix(in srgb, var(--red) 55%, transparent); }
 .banner.warn b { color: var(--red); font-weight: 600; }
 .note { padding: 8px 12px; border-radius: 10px; background: var(--line); margin-bottom: 8px; }

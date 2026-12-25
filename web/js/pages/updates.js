@@ -17,7 +17,7 @@ function waitFor(version) {
   setTimeout(poll, 2000);
 }
 
-export async function showRelease(version, verb = "Bijwerken", path = "/api/updates/glassos") {
+async function showRelease(version, verb = "Bijwerken", path = "/api/updates/glassos") {
   const data = await api("/api/updates");
   const release = data.glassos.new?.version === version ? data.glassos.new : null;
   const box = dialog(`glassOS ${version}`, h("pre", {}, release?.notes || `Terug naar versie ${version}.`), [

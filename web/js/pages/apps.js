@@ -1,4 +1,4 @@
-import { h, api, attempt, button, iconButton, menu, dialog, confirmDialog, every, jobNote, icon } from "../core.js";
+import { h, api, attempt, iconButton, menu, dialog, confirmDialog, every, jobNote } from "../core.js";
 
 export function logo(app, size = 52) {
   const style = `width:${size}px;height:${size}px;${size < 40 ? "border-radius:7px;font-size:12px" : ""}`;
@@ -66,7 +66,6 @@ function more(anchor, app) {
     app.containers.length > 1 && ["apps", "Containers", () => containers(app)],
     ["home", app.pinned ? "Van dashboard halen" : "Op dashboard tonen", () => attempt(() => api(`/api/apps/${app.name}/pin`, { on: !app.pinned }),
       app.pinned ? "Staat niet meer vast op het dashboard" : "Staat vast op het dashboard")],
-    app.update && ["update", "Bijwerken", () => act(app.name, "update")],
     ["download", "Compose downloaden", () => { location.href = `/api/apps/${app.name}/compose`; }],
     ["shield", "Rechten herstellen", () => act(app.name, "rechten")],
     ["trash", "Verwijderen", () => confirmDialog(`${app.title} verwijderen`, "De containers en de compose worden verwijderd. De appdata blijft staan.", "Verwijderen",
@@ -80,7 +79,7 @@ function tile(app) {
   return h("div", { class: "tile glass", "data-app": app.name },
     link ? h("a", { class: "open", href: link, target: "_blank", rel: "noopener", draggable: "false", title: `${app.title} openen`, "aria-label": `${app.title} openen` }) : null,
     logo(app, 44),
-    app.update ? h("button", { type: "button", class: "badge", title: "Bijwerken", "aria-label": `${app.title} bijwerken`, onclick: () => act(app.name, "update") }, icon("update")) : null,
+    app.update ? h("span", { class: "badge", role: "img", "aria-label": "Update beschikbaar" }) : null,
     h("div", { class: "text" }, h("div", { class: "name cut" }, app.title),
       h("div", { class: "small soft cut" }, h("span", { class: `dot status ${app.state}`, title: state }), link ? new URL(link).host : state)),
     h("div", { class: "tools" }, iconButton("dots", "Meer", (e) => more(e.currentTarget, app))));
@@ -130,10 +129,7 @@ function sortable(grid, done) {
 export default async function apps(page) {
   const notes = h("div");
   const grid = h("div", { class: "tiles" });
-  const all = button("Alles bijwerken", () => attempt(async () => { await api("/api/app-updates/all", {}); shown = ""; await draw(); }), "primary");
-  all.hidden = true;
-  page.append(h("div", { class: "head" }, h("h1", { class: "grow" }, "Apps"), all,
-    iconButton("update", "Controleren op updates", () => attempt(() => api("/api/app-updates/check", {}), "Controleren gestart")),
+  page.append(h("div", { class: "head" }, h("h1", { class: "grow" }, "Apps"),
     h("a", { class: "btn primary", href: "#/app" }, "Nieuwe app")), notes, grid);
   let shown = "";
   const dragging = sortable(grid, (names) => attempt(() => api("/api/apps/order", { names })));
@@ -152,7 +148,6 @@ export default async function apps(page) {
             () => api(`/api/apps/${app.name}/give`, { path: outside.pad })) }, "Eigenaar aanpassen")));
       }
     }
-    all.hidden = data.apps.filter((a) => a.update).length < 2;
     grid.replaceChildren(...data.apps.map(tile));
   };
   await draw();

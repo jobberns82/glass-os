@@ -8,7 +8,7 @@ import { users, shares } from "./pages/accounts.js";
 import files from "./pages/files.js";
 import monitor from "./pages/monitor.js";
 import { log, settings, terminal } from "./pages/system.js";
-import updates, { showRelease } from "./pages/updates.js";
+import updates from "./pages/updates.js";
 import setup from "./pages/setup.js";
 
 const NAV = [["dashboard", "home", "Dashboard", dashboard], ["monitor", "tasks", "Monitor", monitor], ["apps", "apps", "Apps", apps], ["schijven", "disk", "Schijven", disks],
@@ -41,8 +41,8 @@ async function alerts(box) {
   const data = await api("/api/warnings");
   const banners = data.warnings.map((w) => h("a", { class: "banner warn glass", href: w.link }, h("b", {}, w.tekst), h("span", { class: "link" }, "Bekijken")));
   if (data.update && data.update !== ignored()) {
-    banners.unshift(h("div", { class: "banner glass" }, h("span", { class: "grow" }, `glassOS ${data.update} is beschikbaar`),
-      button("Bekijken", () => showRelease(data.update), "primary"),
+    banners.unshift(h("div", { class: "banner glass update" }, h("span", { class: "grow" }, `glassOS ${data.update} is beschikbaar`),
+      h("a", { class: "btn primary", href: "#/updates" }, "Bekijken"),
       button("Negeren", () => { try { localStorage.setItem("glassos-negeren", data.update); } catch (e) { /* geen opslag */ } alerts(box); })));
   }
   box.replaceChildren(...banners);
@@ -71,6 +71,7 @@ function shell() {
     document.querySelector(".menu")?.remove();
     toggle(false);
     banners.classList.toggle("quiet", !id || id === "dashboard");  // daar staan waarschuwingen al onder Aandacht
+    banners.classList.toggle("own", id === "updates");  // daar staat de nieuwe versie zelf al
     const page = h("section");
     view.replaceChildren(page);
     const known = id === "app" ? editor : NAV.find((n) => n[0] === id)?.[3] || dashboard;
