@@ -171,8 +171,8 @@ def test_apptegel(page):
     assert name["x"] >= logo["x"] + logo["width"]
     assert box(".tile .tools")["x"] >= name["x"]
     # de update-stip zit binnen de tegel, in de rechterbovenhoek
-    assert 0 < tile["x"] + tile["width"] - (badge["x"] + badge["width"]) <= 10
-    assert 0 < badge["y"] - tile["y"] <= 10
+    assert 0 < round(tile["x"] + tile["width"] - (badge["x"] + badge["width"])) <= 10
+    assert 0 < round(badge["y"] - tile["y"]) <= 10
     opacity = "e => getComputedStyle(e).opacity"
     page.mouse.move(0, 0)
     page.wait_for_timeout(300)
