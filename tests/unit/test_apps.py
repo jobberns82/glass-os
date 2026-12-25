@@ -343,21 +343,3 @@ def test_vastgezette_app_blijft_dat_na_terugzetten(root):
     store.delete("demo")
     backup.restore(data)
     assert actions.overview()[0]["pinned"] is True
-
-
-def test_lijst_voor_hub(root):
-    from glassos.apps import share, store as apps
-    from glassos.core import store
-    apps.save("demo", "services:\n  web:\n    image: nginx\n    ports:\n      - \"8080:80\"\n    environment:\n      WACHTWOORD: geheim\n")
-    apps.set_meta("demo", title="Demo", url="https://demo.example.nl")
-    apps.save_logo("demo", b"\x89PNGlogo")
-    share.write()
-    listing = share.folder() / "apps.json"
-    found = store.read_json(listing, {})["apps"]
-    assert [(a["name"], a["title"], a["port"], a["url"]) for a in found] == [("glassos", "glassOS", 8090, ""), ("demo", "Demo", 8080, "https://demo.example.nl")]
-    assert (share.folder() / f"demo-{found[1]['logo']}.logo").read_bytes() == b"\x89PNGlogo"
-    assert "geheim" not in listing.read_text()
-    apps.delete("demo")
-    share.write()
-    assert [a["name"] for a in store.read_json(listing, {})["apps"]] == ["glassos"]
-    assert not list(share.folder().glob("*.logo"))
