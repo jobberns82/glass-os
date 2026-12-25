@@ -1,5 +1,8 @@
 # Wijzigingen
 
+## 1.16.0
+- Koppeling met Hub: glassOS zet een lijst klaar met je apps (naam, poort, link en logo). Hub leest die alleen en krijgt geen toegang tot Docker.
+
 ## 1.15.4
 - Menu: iets grotere tekst en iconen, met iets meer ruimte tussen de items.
 

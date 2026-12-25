@@ -18,6 +18,7 @@
 | Instellingen | `/etc/glassos/config.json` |
 | Apps (compose, logo), logboek, pakketten | `/var/lib/glassos` |
 | Meldingen (sleutel en apparaten, alleen root) | `/var/lib/glassos/push.json` |
+| Lijst met apps voor Hub (alleen-lezen te koppelen, zonder geheimen) | `/var/lib/glassos/hub` |
 | Appdata op de systeemschijf | `/srv/glassos/appdata` |
 | Appdata op een schijf | `<aankoppelpunt>/appdata` |
 
