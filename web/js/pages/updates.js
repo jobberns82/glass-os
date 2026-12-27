@@ -29,11 +29,12 @@ export default async function updates(page) {
   const system = h("div", { class: "panel glass" });
   const apps = h("div", { class: "panel glass" });
   const notes = h("div");
-  page.append(h("div", { class: "head" }, h("h1", { class: "grow" }, "Updates"), button("Zoeken", () => attempt(async () => {
-    await api("/api/updates/refresh", {});
-    await api("/api/app-updates/check", {});
-    await draw(true);
-  }))), notes, own, system, apps);
+  page.append(h("div", { class: "head" }, h("h1", { class: "grow" }, "Updates"), button("Zoeken", async () => {
+    // Elk onderdeel apart: is het ene nog bezig, dan zoekt het andere toch.
+    await attempt(() => api("/api/app-updates/check", {}));
+    await attempt(() => api("/api/updates/refresh", {}));
+    await attempt(() => draw(true));
+  })), notes, own, system, apps);
   let busy = false, shown = "";
   async function draw(fresh) {
     const data = await api(`/api/updates${fresh ? "?fresh=1" : ""}`);
@@ -72,5 +73,5 @@ export default async function updates(page) {
       }) : h("div", { class: "row" }, h("span", { class: "grow soft" }, "Alle apps zijn actueel"))));
   }
   await draw();
-  every(page, 3000, () => draw());
+  every(page, 1500, () => draw());
 }

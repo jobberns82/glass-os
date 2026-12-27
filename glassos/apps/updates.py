@@ -1,7 +1,8 @@
-"""Zoeken naar app-updates. Eerst vraagt glassOS bij de registry alleen de digest van de nieuwste image op en vergelijkt
-die met wat er draait; er wordt niets opgehaald. Kan dat niet (privé-image, lokaal gebouwd), dan haalt glassOS de image
-voor die app op en vergelijkt de ID's."""
+"""Zoeken naar app-updates. Eerst vraagt glassOS voor alle apps bij de registry alleen de digest van de nieuwste image op
+en vergelijkt die met wat er draait; er wordt niets opgehaald. Kan dat niet (privé-image, lokaal gebouwd), dan haalt
+glassOS de image daarna op en vergelijkt de ID's."""
 import json
+import time
 from concurrent.futures import ThreadPoolExecutor
 
 from . import actions, appdata, registry, store
@@ -9,7 +10,9 @@ from ..core import jobs, log, run
 from ..core.errors import Fout
 
 
-PARALLEL = 4
+PARALLEL = 8
+PULL_EVERY = 12 * 3600
+_pulled = {}  # app -> laatste keer opgehaald om te vergelijken
 LABEL = '{{.Id}} {{index .Config.Labels "org.opencontainers.image.version"}}'
 
 
@@ -54,7 +57,8 @@ def _local(image_id):
 
 
 def by_registry(name):
-    """Geeft (versie nu, versie nieuw) bij een update, anders None. Onbereikbaar als vergelijken niet kan."""
+    """Geeft (versie nu, zoekfunctie voor de nieuwe versie) bij een update, anders None.
+    Onbereikbaar als vergelijken niet kan."""
     for image, running in _running(name):
         ref = registry.parse(image)
         if not ref:
@@ -64,30 +68,19 @@ def by_registry(name):
             raise registry.Onbereikbaar("het image draait zonder digest, bijvoorbeeld lokaal gebouwd")
         newest = registry.digest(*ref)
         if newest not in digests:
-            return current, registry.version(ref[0], ref[1], newest)
+            return current, lambda: registry.version(ref[0], ref[1], newest)
     return None
 
 
 def by_pull(name):
-    """Terugvaloptie: de images ophalen en vergelijken. Geeft hetzelfde als by_registry."""
+    """Voor images die niet te vergelijken zijn: ophalen en dan vergelijken. Geeft (versie nu, versie nieuw) of None."""
     result = run.run(actions.command(name, "pull", "-q", "--ignore-buildable"), env=actions.env(name), timeout=1800)
     if not result.ok:
         raise Fout("ophalen mislukt")
     return outdated(name)
 
 
-def _check_one(name, job):
-    if jobs.busy(f"app:{name}"):
-        return
-    try:
-        found = by_registry(name)
-    except registry.Onbereikbaar:
-        try:
-            found = by_pull(name)
-        except Fout:
-            log.error("app", f"{name}: controleren op updates mislukt")
-            return
-    store.set_meta(name, update=bool(found), versie=list(found) if found else [])
+def _finish(name, found, job):
     if job:
         job.line(f"{name}: {'update beschikbaar' if found else 'actueel'}")
     if found and store.meta(name).get("auto") and store.meta(name).get("actief", True) and appdata.available(store.meta(name)):
@@ -97,14 +90,70 @@ def _check_one(name, job):
             log.error("app", f"{name}: automatisch bijwerken niet gestart ({error})")
 
 
-def _safe(name, job):
+def _ask(name, job):
+    """Vergelijken via de registry. False als dat voor deze app niet kan."""
     try:
-        _check_one(name, job)
+        found = by_registry(name)
+    except registry.Onbereikbaar:
+        return False
+    if not found:
+        store.set_meta(name, update=False, versie=[])
+    else:
+        # De update meteen tonen; het versienummer kost extra vragen en volgt daarna.
+        current, version = found
+        if not store.meta(name).get("update"):
+            store.set_meta(name, update=True, versie=[current, ""])
+        newest = version()
+        if store.meta(name).get("update"):  # intussen niet al bijgewerkt
+            store.set_meta(name, versie=[current, newest])
+    _finish(name, found, job)
+    return True
+
+
+def _pull(name, job):
+    _pulled[name] = time.time()
+    try:
+        found = by_pull(name)
+    except Fout:
+        log.error("app", f"{name}: controleren op updates mislukt")
+        return
+    store.set_meta(name, update=bool(found), versie=list(found) if found else [])
+    _finish(name, found, job)
+
+
+def _safe(work, name, job):
+    if jobs.busy(f"app:{name}"):
+        return True
+    try:
+        return work(name, job)
     except Exception as error:  # één app die faalt mag de controle van de rest niet afbreken
         log.error("app", f"{name}: controleren op updates mislukt ({error!r})")
+        return True
 
 
-def check(job=None):
-    """Alle apps tegelijk (maximaal PARALLEL), zodat een update meteen verschijnt in plaats van na de rij ervoor."""
+def ask(job=None):
+    """Alle apps tegelijk vergelijken (maximaal PARALLEL). Geeft de apps waarvoor dat niet kan."""
+    names = store.names()
     with ThreadPoolExecutor(PARALLEL) as pool:
-        list(pool.map(lambda name: _safe(name, job), store.names()))
+        done = list(pool.map(lambda name: _safe(_ask, name, job), names))
+    return [name for name, ok in zip(names, done) if ok is False]
+
+
+def pull(names, job=None):
+    """De overgebleven apps één voor één ophalen en vergelijken."""
+    for name in names:
+        _safe(_pull, name, job)
+
+
+def start(asked=False):
+    """Zoeken op de achtergrond. Ophalen is een eigen taak, zodat een grote download de andere apps en een
+    volgende zoekopdracht nooit ophoudt. Vanzelf wordt een app hooguit eens per PULL_EVERY opgehaald."""
+    if jobs.busy("app-updates"):
+        return  # er wordt al gezocht
+
+    def work(job):
+        rest = [n for n in ask(job) if asked or time.time() - _pulled.get(n, 0) > PULL_EVERY]
+        if rest and not jobs.busy("app-ophalen"):
+            jobs.start("app-ophalen", "Apps ophalen om te vergelijken", lambda j: pull(rest, j))
+
+    jobs.start("app-updates", "Apps controleren op updates", work)

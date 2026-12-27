@@ -149,7 +149,7 @@ def give(request):
 
 @route("POST", "/api/app-updates/check")
 def check_updates(request):
-    jobs.start("app-updates", "Apps controleren op updates", updates.check)
+    updates.start(asked=True)
 
 
 @route("POST", "/api/app-updates/all")

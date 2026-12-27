@@ -75,7 +75,7 @@ def test_update_gevonden(root, monkeypatch):
         return original(args)
 
     monkeypatch.setattr(root.fake, "docker", docker)
-    updates.check()
+    updates.pull(updates.ask())
     assert store.meta("web")["update"] and asked[-2:] == ["nginx:latest", "sha256:old"]
     assert store.meta("web")["versie"] == ["1.1.0", "1.2.0"]
 
@@ -92,7 +92,7 @@ def test_geen_update(root, monkeypatch):
         return original(args)
 
     monkeypatch.setattr(root.fake, "docker", docker)
-    updates.check()
+    updates.pull(updates.ask())
     assert not store.meta("web")["update"]
 
 
@@ -250,7 +250,7 @@ def _register(monkeypatch, root, local_digests, remote, label="1.1.0"):
 def test_update_zonder_iets_op_te_halen(root, monkeypatch):
     finish(actions.save("web", SIMPLE, {}, True))
     calls = _register(monkeypatch, root, ["sha256:aaa"], "sha256:bbb")
-    updates.check()
+    updates.pull(updates.ask())
     assert store.meta("web")["update"] and store.meta("web")["versie"] == ["1.1.0", "1.2.0"]
     assert not [c for c in calls if "pull" in c]  # alleen de registry is gevraagd
 
@@ -258,14 +258,14 @@ def test_update_zonder_iets_op_te_halen(root, monkeypatch):
 def test_actueel_als_de_digest_gelijk_is(root, monkeypatch):
     finish(actions.save("web", SIMPLE, {}, True))
     calls = _register(monkeypatch, root, ["sha256:aaa", "sha256:bbb"], "sha256:bbb")
-    updates.check()
+    updates.pull(updates.ask())
     assert not store.meta("web")["update"] and not [c for c in calls if "pull" in c]
 
 
 def test_zonder_digest_valt_terug_op_ophalen(root, monkeypatch):
     finish(actions.save("web", SIMPLE, {}, True))
     calls = _register(monkeypatch, root, [], "sha256:bbb")  # lokaal gebouwd: geen digest
-    updates.check()
+    updates.pull(updates.ask())
     assert [c for c in calls if "pull" in c]
 
 
@@ -343,3 +343,47 @@ def test_vastgezette_app_blijft_dat_na_terugzetten(root):
     store.delete("demo")
     backup.restore(data)
     assert actions.overview()[0]["pinned"] is True
+
+
+def test_trage_app_houdt_de_rest_niet_op(root, monkeypatch):
+    """Een app die opgehaald moet worden komt na de andere, en een nieuwe zoekopdracht kan intussen gewoon."""
+    import threading
+    from glassos.apps import registry
+    for name in ("aaa", "web"):
+        finish(actions.save(name, SIMPLE.replace("8080", "80" + str(len(name)) + name[0].encode().hex()[:1]), {}, True))
+    wait, seen = threading.Event(), []
+
+    def ask(name):
+        seen.append(name)
+        if name == "aaa":
+            raise registry.Onbereikbaar("privé")
+        return "1.0.0", lambda: "1.1.0"
+
+    monkeypatch.setattr(updates, "by_registry", ask)
+    monkeypatch.setattr(updates, "by_pull", lambda name: wait.wait(20) and None)
+    monkeypatch.setattr(updates, "_pulled", {})
+    updates.start(asked=True)
+    finish(jobs.get("app-updates"))
+    assert store.meta("web")["update"] and store.meta("web")["versie"] == ["1.0.0", "1.1.0"]
+    assert jobs.busy("app-ophalen")
+    updates.start(asked=True)
+    finish(jobs.get("app-updates"))
+    assert seen.count("web") == 2
+    wait.set()
+    finish(jobs.get("app-ophalen"))
+    updates.start()  # vanzelf: niet opnieuw ophalen binnen 12 uur
+    finish(jobs.get("app-updates"))
+    assert not jobs.busy("app-ophalen")
+
+
+def test_update_is_zichtbaar_voor_het_versienummer(root, monkeypatch):
+    finish(actions.save("web", SIMPLE, {}, True))
+    shown = []
+
+    def version():
+        shown.append((store.meta("web").get("update"), store.meta("web").get("versie")))
+        return "1.1.0"
+
+    monkeypatch.setattr(updates, "by_registry", lambda name: ("1.0.0", version))
+    updates.ask()
+    assert shown == [(True, ["1.0.0", ""])] and store.meta("web")["versie"] == ["1.0.0", "1.1.0"]

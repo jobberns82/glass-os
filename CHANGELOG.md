@@ -1,5 +1,10 @@
 # Wijzigingen
 
+## 1.15.6
+- Updates voor apps verschijnen veel sneller na Zoeken. Elke app wordt eerst alleen vergeleken; een app die daarvoor opgehaald moet worden, houdt de andere niet meer op.
+- glassOS zoekt nu elk uur zelf naar app-updates in plaats van elke 12 uur.
+- Zoeken controleert de apps ook als er nog een systeemupdate loopt.
+
 ## 1.15.5
 - Bijwerken gaat alleen nog via de pagina Updates. De knoppen daarvoor zijn weg bij Apps.
 - Apps: een beschikbare update is een klein blauw bolletje op de tegel, alleen als seintje.

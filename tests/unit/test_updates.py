@@ -81,6 +81,6 @@ def test_kapotte_app_breekt_updatecontrole_niet_af(root, monkeypatch):
         if name == "b":
             raise RuntimeError("kapot")
 
-    monkeypatch.setattr(updates, "_check_one", check_one)
-    updates.check()
+    monkeypatch.setattr(updates, "_ask", check_one)
+    updates.pull(updates.ask())
     assert sorted(seen) == ["a", "b", "c"]
