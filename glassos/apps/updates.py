@@ -13,10 +13,12 @@ from ..core.errors import Fout
 PARALLEL = 4
 FIRST_CHECK = 120        # na het opstarten, zodat netwerk en containers er zijn
 CHECK_EVERY = 3600
+RECENT = 600             # bij het openen van de pagina Apps alleen opnieuw zoeken als het langer geleden is
 RETRY_AUTO = 24 * 3600   # dezelfde versie hooguit eens per dag opnieuw automatisch proberen
 VERSION_LABEL = "org.opencontainers.image.version"
 
 _next_check = time.monotonic() + FIRST_CHECK
+_searched = None         # wanneer er voor het laatst is gezocht
 _waiting = []            # apps die in de rij staan om bijgewerkt te worden
 
 
@@ -96,10 +98,14 @@ def check(name):
         store.set_meta(name, update=False, versie=[], controle="")
 
 
-def search():
+def search(only_if_old=False):
     """Alle apps controleren op de achtergrond, en daarna bijwerken wat automatisch mag."""
+    global _searched
     if jobs.busy("zoeken-apps"):
         return
+    if only_if_old and _searched is not None and time.monotonic() - _searched < RECENT:
+        return
+    _searched = time.monotonic()
 
     def work(_job):
         with ThreadPoolExecutor(PARALLEL) as pool:
@@ -158,5 +164,5 @@ def update_all():
         update_many(names)
 
 
-def waiting(name):
-    return name in _waiting
+def waiting():
+    return list(_waiting)

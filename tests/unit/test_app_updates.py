@@ -181,7 +181,7 @@ def test_alles_bijwerken_gaat_een_voor_een_en_gaat_door_na_een_fout(apps, monkey
     finish(jobs.get("bijwerken-apps"))
     assert order == ["a", "b", "c"] and max(most) == 1
     assert [store.meta(n)["update"] for n in "abc"] == [True, False, False]
-    assert not updates.waiting("c")
+    assert not updates.waiting()
 
 
 def test_wachtrij_is_zichtbaar(apps, monkeypatch):
@@ -192,7 +192,7 @@ def test_wachtrij_is_zichtbaar(apps, monkeypatch):
     started, go = threading.Event(), threading.Event()
     monkeypatch.setattr(actions, "up", lambda job, name, pull=False: (started.set(), go.wait(20)))
     updates.update_all()
-    assert started.wait(10) and updates.waiting("b") and not updates.waiting("a")
+    assert started.wait(10) and updates.waiting() == ["b"]
     with pytest.raises(Fout):
         updates.update_all()  # er loopt al een ronde
     go.set()
@@ -265,12 +265,29 @@ def test_glassos_werkt_zichzelf_niet_bij_terwijl_een_app_bezig_is(root):
     finish(job)
 
 
-def test_overzicht_voor_de_pagina_updates(apps):
-    from glassos.web import routes_system
+def test_overzicht_voor_de_pagina_apps(apps):
+    from glassos.web import routes_apps
     apps("web", title="Web")
     apps("prive", title="Privé")
     apps.remote.update(web=NEW, prive=registry.Onbereikbaar("geen toegang, mogelijk een privé-image"))
     search()
-    data = routes_system.updates(type("R", (), {"query": {}})())
-    assert [(a["name"], a["versie"], a["wacht"]) for a in data["apps"]] == [("web", ["1.1.0", "1.2.0"], False)]
-    assert data["problemen"] == {"geen toegang, mogelijk een privé-image": ["Privé"]} and data["zoekt"] is False
+    data = routes_apps.apps(None)
+    found = {a["name"]: a for a in data["apps"]}
+    assert found["web"]["update"] and found["web"]["versie"] == ["1.1.0", "1.2.0"]
+    assert not found["prive"]["update"] and found["prive"]["controle"] == "geen toegang, mogelijk een privé-image"
+    assert data["wacht"] == [] and data["zoekt"] is False
+
+
+def test_openen_van_de_pagina_zoekt_niet_steeds_opnieuw(apps, monkeypatch):
+    started = []
+    monkeypatch.setattr(updates.jobs, "start", lambda *a, **k: started.append(a[0]))
+    monkeypatch.setattr(updates, "_searched", None)
+    updates.search(only_if_old=True)
+    updates.search(only_if_old=True)                    # net gezocht: niet nog eens
+    assert len(started) == 1
+    updates.search()                                    # de knop zoekt altijd
+    assert len(started) == 2
+    monkeypatch.setattr(updates, "_searched", updates.time.monotonic() - updates.RECENT - 1)
+    updates.search(only_if_old=True)
+    assert len(started) == 3
+

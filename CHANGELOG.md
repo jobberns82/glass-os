@@ -1,5 +1,12 @@
 # Wijzigingen
 
+## 1.16.0
+Updates zijn gesplitst: apps op de pagina Apps, glassOS en het systeem op de pagina Updates.
+- Een beschikbare app-update staat als regel boven de apps, met de versies en de knop Bijwerken. Zonder updates staat er niets. Het blauwe bolletje op de tegel is weg.
+- App-updates verschijnen zodra de registry antwoordt. Voorheen wachtten ze op de lijst met systeemupdates van Debian, en dat was de oorzaak van de vertraging na Zoeken.
+- glassOS zoekt ook bij het openen van de pagina Apps, hooguit eens per tien minuten. De knop Updates zoeken zoekt altijd.
+- Is een app niet te controleren, dan meldt Updates zoeken welke en waarom.
+
 ## 1.15.7
 Het bijwerken van apps is opgeschoond en betrouwbaarder.
 - Een storing bij Docker of het netwerk telt niet meer als "actueel". Een bekende update blijft staan en op de pagina Updates staat welke app niet te controleren is en waarom.

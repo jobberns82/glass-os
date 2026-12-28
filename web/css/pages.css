@@ -22,7 +22,6 @@
 .tile .logo { flex: none; }
 img.logo { background: none; }
 /* Update beschikbaar: alleen een seintje, bijwerken gaat via de pagina Updates. */
-.tile .badge { position: absolute; top: 9px; right: 9px; z-index: 2; width: 11px; height: 11px; border-radius: 50%; background: #1f82ff; pointer-events: none; }
 .logo { border-radius: 14px; object-fit: contain; display: grid; place-items: center; font-weight: 700; font-size: 22px; background: var(--line); }
 
 .editor .meta { display: grid; gap: 10px; grid-template-columns: 1fr 1fr 1.4fr auto auto; align-items: end; }

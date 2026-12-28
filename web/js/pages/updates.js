@@ -1,5 +1,4 @@
 import { h, api, attempt, button, dialog, every, jobNote, toast } from "../core.js";
-import { act, logo } from "./apps.js";
 
 // Na bijwerken of terugdraaien wachten tot de nieuwe versie antwoordt.
 function waitFor(version) {
@@ -27,14 +26,11 @@ async function showRelease(version, verb = "Bijwerken", path = "/api/updates/gla
 export default async function updates(page) {
   const own = h("div", { class: "panel glass" });
   const system = h("div", { class: "panel glass" });
-  const apps = h("div", { class: "panel glass" });
   const notes = h("div");
   page.append(h("div", { class: "head" }, h("h1", { class: "grow" }, "Updates"), button("Zoeken", async () => {
-    // Elk onderdeel apart: is het ene nog bezig, dan zoekt het andere toch.
-    await attempt(() => api("/api/app-updates/check", {}));
     await attempt(() => api("/api/updates/refresh", {}));
     await attempt(() => draw(true));
-  })), notes, own, system, apps);
+  })), notes, own, system);
   let busy = false, shown = "";
   async function draw(fresh) {
     const data = await api(`/api/updates${fresh ? "?fresh=1" : ""}`);
@@ -59,22 +55,6 @@ export default async function updates(page) {
       h("div", { class: "row" }, h("span", { class: "grow" }, data.system.length ? `${data.system.length} updates beschikbaar` : "Geen updates bekend"),
         data.system.length ? button("Systeem bijwerken", () => attempt(async () => { await api("/api/updates/system", {}); await draw(); }), "primary", { disabled: busy }) : null),
       data.system.map((p) => h("div", { class: "row small" }, h("span", { class: "grow" }, p.name), h("span", { class: "soft" }, `${p.old} → ${p.new}`)))));
-    const working = data.apps.some((a) => a.wacht || a.job?.status === "bezig");
-    const line = (text) => h("div", { class: "row" }, h("span", { class: "grow soft" }, text));
-    apps.replaceChildren(h("div", { class: "head" }, h("h2", { class: "grow" }, "Apps"),
-      data.apps.length > 1 ? button("Alles bijwerken", () => attempt(async () => { await api("/api/app-updates/all", {}); await draw(); }), "primary",
-        { disabled: working }) : null),
-      h("div", { class: "rows" }, data.apps.length ? data.apps.map((a) => {
-        const [now, next] = a.versie;
-        const version = !next ? "Nieuwe versie" : !now ? next : now === next ? `${next}, vernieuwd` : `${now} → ${next}`;
-        const failed = a.job?.status === "mislukt";
-        const soft = (text) => h("span", { class: "small soft" }, text);
-        return h("div", { class: "row" }, logo(a, 32), h("span", { class: "grow cut" }, a.title),
-          failed ? h("span", { class: "small error", title: a.job.fout }, "Bijwerken mislukt") : soft(version),
-          a.job?.status === "bezig" ? soft("Bezig met bijwerken…") : a.wacht ? soft("Wacht op de vorige")
-            : button("Bijwerken", async () => { await act(a.name, "update"); await draw(); }, "primary"));
-      }) : data.zoekt ? line("Apps controleren…") : Object.keys(data.problemen).length ? null : line("Alle apps zijn actueel"),
-      Object.entries(data.problemen).map(([reason, titles]) => line(`Niet te controleren: ${titles.join(", ")} (${reason})`))));
   }
   await draw();
   every(page, 3000, () => draw());

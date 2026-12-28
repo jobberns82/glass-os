@@ -11,7 +11,7 @@ from ..core.errors import Fout
 @route("GET", "/api/apps")
 def apps(request):
     return {"apps": actions.overview(), "jobs": jobs.views(), "appdata": appdata.available(),
-            "chosen": appdata.chosen()}
+            "chosen": appdata.chosen(), "zoekt": jobs.busy("zoeken-apps"), "wacht": updates.waiting()}
 
 
 @route("POST", "/api/apps/order")
@@ -149,7 +149,7 @@ def give(request):
 
 @route("POST", "/api/app-updates/check")
 def check_updates(request):
-    updates.search()
+    updates.search(only_if_old=request.get("open") is True)
 
 
 @route("POST", "/api/app-updates/all")

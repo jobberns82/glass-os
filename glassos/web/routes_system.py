@@ -3,7 +3,7 @@ import json
 import socket
 import time
 from .server import COOKIE, Raw, route
-from ..apps import actions, appdata, backup, images, store as apps, updates as app_updates
+from ..apps import actions, appdata, backup, images, store as apps
 from ..core import jobs, log, paths, store
 from ..core.errors import Fout
 from ..system import (auth, files, metrics, monitor, packages, processes, push, selfupdate, settings, shares, users, warnings)
@@ -63,7 +63,7 @@ def to_do(request):
     items = attention()
     waiting = [a["title"] for a in actions.overview() if a["update"]]
     if waiting:
-        items.append({"tekst": f"Update voor {waiting[0]}" if len(waiting) == 1 else f"{len(waiting)} app-updates", "link": "#/updates", "update": True})
+        items.append({"tekst": f"Update voor {waiting[0]}" if len(waiting) == 1 else f"{len(waiting)} app-updates", "link": "#/apps", "update": True})
     count = len(packages.upgradable())
     if count:
         items.append({"tekst": f"{count} systeemupdate{'s' if count > 1 else ''}", "link": "#/updates", "update": True})
@@ -180,16 +180,7 @@ def updates(request):
         own = {"current": paths.version(), "new": None, "older": [],
                "previous": store.config().get("vorige_versie"), "problem": str(error)}
     job = jobs.get("apt")
-    found, problems = [], {}  # problemen: reden -> apps
-    for a in actions.overview():
-        if a["controle"]:
-            problems.setdefault(a["controle"], []).append(a["title"])
-        if a["update"]:
-            work = jobs.get(f"app:{a['name']}")
-            found.append({**{k: a[k] for k in ("name", "title", "logo", "versie")}, "job": work.view() if work else None,
-                          "wacht": app_updates.waiting(a["name"])})
-    return {"glassos": own, "system": packages.upgradable(), "apps": found,
-            "problemen": problems, "zoekt": jobs.busy("zoeken-apps"), "job": job.view() if job else None}
+    return {"glassos": own, "system": packages.upgradable(), "job": job.view() if job else None}
 
 
 @route("POST", "/api/updates/glassos")

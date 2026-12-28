@@ -44,7 +44,8 @@ tests (Chromium, Firefox en WebKit), dan komt er een release `vX.Y.Z`.
 - App-updates (`apps/updates.py`): glassOS vraagt de registry elk uur om de digest van de nieuwste image en vergelijkt
   die met wat er draait. Zoeken haalt nooit iets op. Lukt vergelijken niet, dan blijft de vorige uitslag staan met de
   reden erbij. Meerdere apps worden na elkaar bijgewerkt. Een app die uit staat, blijft uit. Een mislukte automatische
-  update wordt voor dezelfde versie hooguit eens per dag herhaald.
+  update wordt voor dezelfde versie hooguit eens per dag herhaald. App-updates staan alleen op de pagina Apps (`/api/apps`),
+  los van glassOS en apt (`/api/updates`), zodat een trage apt ze niet kan ophouden.
 - Containers lezen gaat rechtstreeks via de Docker-socket (`core/dockerapi.py`, alleen GET); alles wat iets
   verandert gaat via `docker` en `docker compose`.
 - Monitor: `sensors.py` leest /proc en /sys, `monitor.py` meet op de achtergrond en bewaart 24 uur in het geheugen,

@@ -157,22 +157,19 @@ def test_apptegel(page):
     page.goto(page.url.split("#")[0] + "#/apps")
     page.wait_for_selector(".head a.btn.primary")
     page.wait_for_load_state("networkidle", timeout=2000)
-    # Een proeftegel met dezelfde opbouw, met een update.
+    # Een proeftegel met dezelfde opbouw.
     page.evaluate("""() => document.querySelector('.tiles').innerHTML =
         '<div class="tile glass"><a class="open" href="#"></a>'
-        + '<span class="logo" style="width:44px;height:44px"></span><span class="badge"></span>'
+        + '<span class="logo" style="width:44px;height:44px"></span>'
         + '<div class="text"><div class="name cut">AppDeck</div><div class="small soft cut">host:5620</div></div>'
         + '<div class="tools"><button>x</button></div></div>'""")
     box = lambda s: page.locator(s).bounding_box()
-    tile, logo, name, badge = box(".tile"), box(".tile .logo"), box(".tile .name"), box(".tile .badge")
+    tile, logo, name = box(".tile"), box(".tile .logo"), box(".tile .name")
     # horizontaal: logo links, naam ernaast, knoppen rechts
     assert tile["width"] > tile["height"] * 2
     assert abs((logo["y"] + logo["height"] / 2) - (tile["y"] + tile["height"] / 2)) <= 2
     assert name["x"] >= logo["x"] + logo["width"]
     assert box(".tile .tools")["x"] >= name["x"]
-    # de update-stip zit binnen de tegel, in de rechterbovenhoek
-    assert 0 < round(tile["x"] + tile["width"] - (badge["x"] + badge["width"])) <= 10
-    assert 0 < round(badge["y"] - tile["y"]) <= 10
     opacity = "e => getComputedStyle(e).opacity"
     page.mouse.move(0, 0)
     page.wait_for_timeout(300)
@@ -180,12 +177,11 @@ def test_apptegel(page):
     page.hover(".tile")
     page.wait_for_timeout(300)
     assert page.locator(".tile .tools").evaluate(opacity) == "1"
-    # logo, naam en update-stip openen de app; alleen de knoppen blijven eigen knoppen
+    # logo en naam openen de app; alleen de knoppen blijven eigen knoppen
     hit = "([x, y]) => document.elementFromPoint(x, y).className"
     middle = lambda b: [b["x"] + b["width"] / 2, b["y"] + b["height"] / 2]
     assert page.evaluate(hit, middle(logo)) == "open"
     assert page.evaluate(hit, middle(name)) == "open"
-    assert page.evaluate(hit, middle(badge)) == "open"
     assert page.evaluate(hit, middle(box(".tile .tools button"))) != "open"
 
 
@@ -366,6 +362,27 @@ def test_zoeken_naar_updates_laat_geen_melding_staan(page):
     page.goto(page.base + "#/monitor")
     page.click(".health")                                          # niets aan de hand: ook geen leeg vak
     assert page.locator(".mtiles").count() == 1 and not page.locator(".rows:visible:empty").count()
+
+
+def test_app_update_wacht_niet_op_het_systeem(page, monkeypatch):
+    """De update staat boven de tegels zodra de registry antwoordt, ook als apt heel traag is."""
+    import time
+    from glassos.apps import store, updates
+    from glassos.system import packages
+    monkeypatch.setattr(packages, "upgradable", lambda: time.sleep(15) or [])
+    monkeypatch.setattr(updates, "_searched", time.monotonic())
+    for name in ("demo", "ander"):
+        store.save(name, f"services:\n  {name}:\n    image: nginx\n")
+    monkeypatch.setattr(updates, "compare", lambda name: ({"versie": ["1.0.0", "1.1.0"], "nieuw": "x"} if name == "demo" else None, ""))
+    sign_in(page)
+    page.goto(page.base + "#/apps")
+    page.wait_for_selector(".tile")
+    assert not page.locator("main .panel").count()                  # zonder updates geen leeg vak
+    started = time.monotonic()
+    page.click("button:has-text('Updates zoeken')")
+    page.wait_for_selector("main .panel .row:has-text('1.0.0 → 1.1.0') button:has-text('Bijwerken')")
+    assert time.monotonic() - started < 3
+    assert page.locator("main .panel").bounding_box()["y"] < page.locator(".tiles").bounding_box()["y"]
 
 
 def test_statusbolletje_van_een_app_is_rond(page):

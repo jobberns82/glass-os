@@ -1,4 +1,4 @@
-import { h, api, attempt, iconButton, menu, dialog, confirmDialog, every, jobNote } from "../core.js";
+import { h, api, attempt, button, iconButton, menu, toast, dialog, confirmDialog, every, jobNote } from "../core.js";
 
 export function logo(app, size = 52) {
   const style = `width:${size}px;height:${size}px;${size < 40 ? "border-radius:7px;font-size:12px" : ""}`;
@@ -79,7 +79,6 @@ function tile(app) {
   return h("div", { class: "tile glass", "data-app": app.name },
     link ? h("a", { class: "open", href: link, target: "_blank", rel: "noopener", draggable: "false", title: `${app.title} openen`, "aria-label": `${app.title} openen` }) : null,
     logo(app, 44),
-    app.update ? h("span", { class: "badge", role: "img", "aria-label": "Update beschikbaar" }) : null,
     h("div", { class: "text" }, h("div", { class: "name cut" }, app.title),
       h("div", { class: "small soft cut" }, h("span", { class: `dot status ${app.state}`, title: state }), link ? new URL(link).host : state)),
     h("div", { class: "tools" }, iconButton("dots", "Meer", (e) => more(e.currentTarget, app))));
@@ -126,20 +125,40 @@ function sortable(grid, done) {
   return () => tile !== null && moved;
 }
 
+// Beschikbare updates, per app een regel boven de tegels. Zonder updates staat er niets.
+function updateRow(app, job, waits, redraw) {
+  const [now, next] = app.versie;
+  const version = !next ? "Nieuwe versie" : !now ? next : now === next ? `${next}, vernieuwd` : `${now} → ${next}`;
+  const soft = (text) => h("span", { class: "small soft" }, text);
+  return h("div", { class: "row" }, logo(app, 28), h("b", { class: "cut" }, app.title), h("span", { class: "grow cut small soft" }, version),
+    job?.status === "mislukt" ? h("span", { class: "small error" }, "Bijwerken mislukt") : null,
+    job?.status === "bezig" ? soft("Bezig met bijwerken…") : waits ? soft("Wacht op de vorige")
+      : button("Bijwerken", async () => { await act(app.name, "update"); await redraw(); }, "primary"));
+}
+
 export default async function apps(page) {
   const notes = h("div");
+  const updates = h("div");
   const grid = h("div", { class: "tiles" });
   page.append(h("div", { class: "head" }, h("h1", { class: "grow" }, "Apps"),
-    h("a", { class: "btn primary", href: "#/app" }, "Nieuwe app")), notes, grid);
-  let shown = "";
+    button("Updates zoeken", search), h("a", { class: "btn primary", href: "#/app" }, "Nieuwe app")), notes, updates, grid);
+  let shown = "", last = null, updating = new Set();
   const dragging = sortable(grid, (names) => attempt(() => api("/api/apps/order", { names })));
   const draw = async () => {
     if (dragging()) return;
-    const data = await api("/api/apps");
+    const data = last = await api("/api/apps");
     const signature = JSON.stringify(data);
     if (signature === shown) return;
     shown = signature;
-    notes.replaceChildren(...Object.values(data.jobs).filter((j) => j.key.startsWith("app"))
+    const fresh = data.apps.filter((a) => a.update);
+    const busy = (a) => data.jobs[`app:${a.name}`]?.status === "bezig" || data.wacht.includes(a.name);
+    for (const app of data.apps) if (updating.has(app.name) && !app.update && !busy(app)) toast(`${app.title} is bijgewerkt`);
+    updating = new Set(fresh.filter(busy).map((a) => a.name));
+    updates.replaceChildren(...(fresh.length ? [h("div", { class: "panel glass" },
+      fresh.length > 1 ? h("div", { class: "head" }, h("h2", { class: "grow" }, "Updates"),
+        button("Alles bijwerken", async () => { await attempt(() => api("/api/app-updates/all", {})); await draw(); }, "", { disabled: fresh.some(busy) })) : null,
+      h("div", { class: "rows" }, fresh.map((a) => updateRow(a, data.jobs[`app:${a.name}`], data.wacht.includes(a.name), draw))))] : []));
+    notes.replaceChildren(...Object.values(data.jobs).filter((j) => j.key.startsWith("app") && !(j.status === "bezig" && fresh.some((a) => j.key === `app:${a.name}`)))
       .map((j) => jobNote(j, async () => { await api("/api/jobs/clear", { key: j.key }); shown = ""; draw(); })).filter(Boolean));
     for (const app of data.apps) {
       for (const outside of app.outside) {
@@ -150,6 +169,18 @@ export default async function apps(page) {
     }
     grid.replaceChildren(...data.apps.map(tile));
   };
+  // Zoeken gebeurt op de server; elke halve seconde kijken of het klaar is, zodat een update meteen verschijnt.
+  async function searched(body) {
+    await api("/api/app-updates/check", body);
+    do { await draw(); if (last.zoekt) await new Promise((done) => setTimeout(done, 500)); } while (last.zoekt && page.isConnected);
+  }
+  async function search() {
+    if (!await attempt(() => searched({}))) return;
+    const unknown = last.apps.filter((a) => a.controle);
+    if (unknown.length) toast(`Niet te controleren: ${unknown.map((a) => `${a.title} (${a.controle})`).join(", ")}`, "error");
+    else if (!last.apps.some((a) => a.update)) toast("Alle apps zijn actueel");
+  }
   await draw();
   every(page, 2500, draw);
+  searched({ open: true }).catch(() => { /* de knop meldt fouten, dit gebeurt vanzelf */ });
 }
