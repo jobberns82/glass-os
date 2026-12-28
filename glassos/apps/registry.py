@@ -16,6 +16,10 @@ ACCEPT = ", ".join(["application/vnd.oci.image.index.v1+json", "application/vnd.
 ARCH = {"x86_64": "amd64", "amd64": "amd64", "aarch64": "arm64", "arm64": "arm64", "armv7l": "arm"}.get(platform.machine(), platform.machine())
 
 
+REASONS = {401: "geen toegang, mogelijk een privé-image", 403: "geen toegang, mogelijk een privé-image",
+           404: "deze image of versie bestaat niet meer", 429: "de registry vraagt om later terug te komen"}
+
+
 class Onbereikbaar(Exception):
     """De registry geeft geen antwoord of laat ons er niet in (bijvoorbeeld een privé-image)."""
 
@@ -47,8 +51,8 @@ def fetch(url, method="GET", token=""):
             return response.status, {k.lower(): v for k, v in response.headers.items()}, response.read(2 * 1024 * 1024)
     except urllib.error.HTTPError as error:
         return error.code, {k.lower(): v for k, v in error.headers.items()}, b""
-    except (OSError, http.client.HTTPException) as error:
-        raise Onbereikbaar(str(error)) from None
+    except (OSError, http.client.HTTPException):
+        raise Onbereikbaar(f"geen verbinding met {urlparse(url).hostname}") from None
 
 
 def _url(host, repo, kind, what):
@@ -85,7 +89,7 @@ def _get(host, repo, kind, what, method="GET"):
             continue
         if status == 200:
             return answer, body
-        raise Onbereikbaar(f"de registry antwoordde met status {status}")
+        raise Onbereikbaar(REASONS.get(status, f"de registry antwoordde met status {status}"))
     raise Onbereikbaar("geen toegang tot de registry")
 
 

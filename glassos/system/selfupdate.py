@@ -3,7 +3,7 @@ import json
 import re
 import time
 import urllib.request
-from ..core import log, paths, run, store, validate
+from ..core import jobs, log, paths, run, store, validate
 from ..core.errors import Fout
 
 REPO = "jobberns82/glass-os"
@@ -76,8 +76,15 @@ def download(version):
     return target
 
 
+def _no_app_busy():
+    """glassOS herstart bij het bijwerken en zou een app halverwege achterlaten."""
+    if jobs.running("app:"):
+        raise Fout("Er is nog een app bezig. Probeer het zo opnieuw", 409)
+
+
 def install(version):
     """Start de updatetaak. Bewaart eerst de huidige versie voor terugdraaien."""
+    _no_app_busy()
     current = paths.version()
     target = download(version)
     try:
@@ -88,6 +95,7 @@ def install(version):
     for old in paths.packages().glob("glassos_*.deb"):
         if old.name not in keep:
             old.unlink()
+    _no_app_busy()  # het downloaden duurde even
     store.set_config(vorige_versie=current)
     log.add("update", f"glassOS {current} naar {version}")
     run.must(["systemd-run", "--unit=glassos-update", "--collect",

@@ -72,14 +72,22 @@ def _prepare(job, name):
 
 
 def up(job, name, pull=False):
-    appdata.require(store.meta(name))
+    """Zet de app aan met de huidige compose. Met pull eerst de nieuwste images: bijwerken dus. Een app die uit staat,
+    wordt dan wel vernieuwd maar blijft uit."""
+    meta = store.meta(name)
+    appdata.require(meta)
     if pull:
         compose(job, name, "pull", "--ignore-buildable")
     else:
         compose(job, name, "pull", "--ignore-buildable", "--policy", "missing")
     _prepare(job, name)
-    compose(job, name, "up", "-d", "--remove-orphans")
-    store.set_meta(name, actief=True, update=False, versie=[])
+    if pull and not meta.get("actief", True):
+        compose(job, name, "up", "--no-start", "--remove-orphans")
+    else:
+        compose(job, name, "up", "-d", "--remove-orphans")
+        store.set_meta(name, actief=True)
+    if pull:
+        store.set_meta(name, update=False, versie=[], controle="")
 
 
 def action(name, what, service=None):
@@ -189,7 +197,7 @@ def overview():
             port = None
         apps.append({"name": name, "title": meta.get("title") or name, "url": meta.get("url", ""),
                      "port": port, "logo": meta.get("logo", 0), "state": state, "containers": own,
-                     "update": bool(meta.get("update")), "versie": meta.get("versie") or [], "auto": bool(meta.get("auto")), "pinned": bool(meta.get("vast")),
+                     "update": bool(meta.get("update")), "versie": meta.get("versie") or [], "controle": meta.get("controle", ""), "auto": bool(meta.get("auto")), "pinned": bool(meta.get("vast")),
                      "wanted": meta.get("actief", True), "notes": meta.get("rechten", []),
                      "outside": meta.get("buiten", [])})
     return apps

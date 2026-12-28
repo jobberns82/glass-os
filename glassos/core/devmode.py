@@ -33,6 +33,7 @@ class Fake(run.Runner):
         self.calls = []
         self.fail = {}
         self.containers = {}
+        self.running = {}  # dienst -> (image-verwijzing, digests, versielabel) van wat er draait
         self.images = []
         self.drive_state = "active/idle"
         self.used_images = []
@@ -119,6 +120,13 @@ class Fake(run.Runner):
                      "Labels": {"com.docker.compose.project": app, "com.docker.compose.service": s}}
                     for app, services in self.containers.items() for s in services] + [
                         {"Id": f"los-{i}", "ImageID": i, "State": "exited", "Status": "Exited (0)"} for i in self.used_images]
+        kind, _, name = path.strip("/").removesuffix("/json").partition("/")
+        service = next((s for app, services in self.containers.items() for s in services if name == f"{app}-{s}"), None)
+        if kind == "containers" and service:
+            image, _, label = self.running.get(service, (service, [], ""))
+            return {"Image": f"sha256:{service}", "Config": {"Image": image, "Labels": {"org.opencontainers.image.version": label}}}
+        if kind == "images":
+            return {"RepoDigests": [f"image@{d}" for d in self.running.get(name.removeprefix("sha256:"), ("", [], ""))[1]]}
         return {}
 
     real_compose = False

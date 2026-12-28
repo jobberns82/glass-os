@@ -59,19 +59,23 @@ export default async function updates(page) {
       h("div", { class: "row" }, h("span", { class: "grow" }, data.system.length ? `${data.system.length} updates beschikbaar` : "Geen updates bekend"),
         data.system.length ? button("Systeem bijwerken", () => attempt(async () => { await api("/api/updates/system", {}); await draw(); }), "primary", { disabled: busy }) : null),
       data.system.map((p) => h("div", { class: "row small" }, h("span", { class: "grow" }, p.name), h("span", { class: "soft" }, `${p.old} → ${p.new}`)))));
-    const working = data.apps.some((a) => a.job?.status === "bezig");
+    const working = data.apps.some((a) => a.wacht || a.job?.status === "bezig");
+    const line = (text) => h("div", { class: "row" }, h("span", { class: "grow soft" }, text));
     apps.replaceChildren(h("div", { class: "head" }, h("h2", { class: "grow" }, "Apps"),
       data.apps.length > 1 ? button("Alles bijwerken", () => attempt(async () => { await api("/api/app-updates/all", {}); await draw(); }), "primary",
         { disabled: working }) : null),
       h("div", { class: "rows" }, data.apps.length ? data.apps.map((a) => {
-        const [now, next] = a.versie || [];
+        const [now, next] = a.versie;
+        const version = !next ? "Nieuwe versie" : !now ? next : now === next ? `${next}, vernieuwd` : `${now} → ${next}`;
+        const failed = a.job?.status === "mislukt";
+        const soft = (text) => h("span", { class: "small soft" }, text);
         return h("div", { class: "row" }, logo(a, 32), h("span", { class: "grow cut" }, a.title),
-          h("span", { class: "small soft" }, next ? (now ? `${now} → ${next}` : next) : "Nieuwe versie"),
-          a.job?.status === "bezig" ? h("span", { class: "small soft" }, "Bezig met bijwerken…") : [
-            a.job?.status === "mislukt" ? h("span", { class: "small error cut", title: a.job.fout }, "Bijwerken mislukt") : null,
-            button("Bijwerken", async () => { await act(a.name, "update"); await draw(); }, "primary")]);
-      }) : h("div", { class: "row" }, h("span", { class: "grow soft" }, "Alle apps zijn actueel"))));
+          failed ? h("span", { class: "small error", title: a.job.fout }, "Bijwerken mislukt") : soft(version),
+          a.job?.status === "bezig" ? soft("Bezig met bijwerken…") : a.wacht ? soft("Wacht op de vorige")
+            : button("Bijwerken", async () => { await act(a.name, "update"); await draw(); }, "primary"));
+      }) : data.zoekt ? line("Apps controleren…") : Object.keys(data.problemen).length ? null : line("Alle apps zijn actueel"),
+      Object.entries(data.problemen).map(([reason, titles]) => line(`Niet te controleren: ${titles.join(", ")} (${reason})`))));
   }
   await draw();
-  every(page, 1500, () => draw());
+  every(page, 3000, () => draw());
 }

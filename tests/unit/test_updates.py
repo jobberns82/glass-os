@@ -69,18 +69,3 @@ def test_afgebroken_download_wordt_geweigerd(root, monkeypatch):
     with pytest.raises(Fout, match="beschadigd"):
         selfupdate.download("1.2.0")
     assert not (paths.packages() / name).exists()
-
-
-def test_kapotte_app_breekt_updatecontrole_niet_af(root, monkeypatch):
-    from glassos.apps import updates
-    seen = []
-    monkeypatch.setattr(updates.store, "names", lambda: ["a", "b", "c"])
-
-    def check_one(name, job):
-        seen.append(name)
-        if name == "b":
-            raise RuntimeError("kapot")
-
-    monkeypatch.setattr(updates, "_ask", check_one)
-    updates.pull(updates.ask())
-    assert sorted(seen) == ["a", "b", "c"]

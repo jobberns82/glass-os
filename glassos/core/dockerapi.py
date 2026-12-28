@@ -23,7 +23,7 @@ def get(path, timeout=15):
         answer = connection.getresponse()
         body = answer.read()
         if answer.status != 200:
-            raise Fout(f"Docker gaf een fout ({answer.status})")
+            raise Fout(f"Docker gaf een fout ({answer.status})", 404 if answer.status == 404 else 400)
         return json.loads(body)
     except (OSError, http.client.HTTPException, ValueError):
         raise Fout("Docker antwoordt niet") from None

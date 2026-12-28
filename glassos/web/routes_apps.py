@@ -149,18 +149,12 @@ def give(request):
 
 @route("POST", "/api/app-updates/check")
 def check_updates(request):
-    updates.start(asked=True)
+    updates.search()
 
 
 @route("POST", "/api/app-updates/all")
 def update_all(request):
-    """Alle apps met een update bijwerken; een app die net bezig is, wordt overgeslagen."""
-    for app in actions.overview():
-        if app["update"] and not jobs.busy(f"app:{app['name']}"):
-            try:
-                actions.action(app["name"], "update")
-            except Fout:
-                continue  # net door iets anders bezet
+    updates.update_all()
 
 
 @route("POST", r"/api/jobs/clear")

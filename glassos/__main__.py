@@ -8,12 +8,10 @@ from .disks import sleep
 from .system import monitor, push
 from .web import server
 
-CHECK_EVERY = 3600
-
 
 def watch():
     """Start apps zodra de appdata-schijf terug is en zoek app-updates."""
-    waiting, last_check = set(), 0
+    waiting = set()
     while True:
         time.sleep(20)
         try:
@@ -27,9 +25,7 @@ def watch():
                     waiting.discard(name)  # pas na het starten: lukt dat niet, dan volgt een nieuwe poging
             sleep.keep()
             push.tick()
-            if time.time() - last_check > CHECK_EVERY:
-                last_check = time.time()
-                updates.start()
+            updates.tick()
         except Exception as error:
             log.error("fout", f"Bewaking: {error!r}")
 

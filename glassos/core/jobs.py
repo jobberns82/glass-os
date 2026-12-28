@@ -24,7 +24,8 @@ class Job:
                 "fout": self.error, "meldingen": self.notes}
 
 
-def start(key, title, work):
+def start(key, title, work, quiet=False):
+    """Start een taak. Met quiet komt alleen een mislukking in het logboek."""
     with _lock:
         current = _jobs.get(key)
         if current and current.state == "bezig":
@@ -35,7 +36,8 @@ def start(key, title, work):
         try:
             work(job)
             job.state = "klaar"
-            log.add("taak", title)
+            if not quiet:
+                log.add("taak", title)
         except Fout as fout:
             job.state, job.error = "mislukt", str(fout)
             log.error("taak", f"{title} mislukt: {fout}")
@@ -46,6 +48,11 @@ def start(key, title, work):
     job.thread = threading.Thread(target=runner, daemon=True)
     job.thread.start()
     return job
+
+
+def running(prefix):
+    """Loopt er een taak waarvan de sleutel zo begint?"""
+    return any(key.startswith(prefix) and job.state == "bezig" for key, job in list(_jobs.items()))
 
 
 def get(key):

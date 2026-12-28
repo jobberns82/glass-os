@@ -1,7 +1,7 @@
 import json
 from conftest import FIXTURES, finish
 import pytest
-from glassos.apps import actions, store, updates
+from glassos.apps import actions, store
 
 from glassos.core import jobs, run
 from glassos.core.errors import Fout
@@ -58,42 +58,6 @@ def test_app_wacht_op_appdata_schijf(root):
     store.set_meta("web", appdata=str(root.path / "mnt/Weg/appdata"))
     job = finish(actions.action("web", "start"))
     assert job.state == "mislukt" and "niet aangekoppeld" in job.error
-
-
-def test_update_gevonden(root, monkeypatch):
-    finish(actions.save("web", SIMPLE, {}, True))
-    original = root.fake.docker
-
-    asked = []
-
-    def docker(args):
-        if args[1] == "inspect":
-            return run.Result(0, "nginx:latest sha256:old\n")
-        if args[1:3] == ["image", "inspect"]:
-            asked.append(args[-1])
-            return run.Result(0, "sha256:new 1.2.0" if args[-1] == "nginx:latest" else "sha256:old 1.1.0")
-        return original(args)
-
-    monkeypatch.setattr(root.fake, "docker", docker)
-    updates.pull(updates.ask())
-    assert store.meta("web")["update"] and asked[-2:] == ["nginx:latest", "sha256:old"]
-    assert store.meta("web")["versie"] == ["1.1.0", "1.2.0"]
-
-
-def test_geen_update(root, monkeypatch):
-    finish(actions.save("web", SIMPLE, {}, True))
-    original = root.fake.docker
-
-    def docker(args):
-        if args[1] == "inspect":
-            return run.Result(0, "nginx:latest sha256:same\n")
-        if args[1:3] == ["image", "inspect"]:
-            return run.Result(0, "sha256:same <no value>")
-        return original(args)
-
-    monkeypatch.setattr(root.fake, "docker", docker)
-    updates.pull(updates.ask())
-    assert not store.meta("web")["update"]
 
 
 def test_backup_heen_en_terug(root):
@@ -222,53 +186,6 @@ def test_alle_composes_in_een_zip(root):
     assert backup.composes_filename().startswith("glassos-composes-") and backup.composes_filename().endswith(".zip")
 
 
-def _register(monkeypatch, root, local_digests, remote, label="1.1.0"):
-    """Nagebootste Docker en registry: wat de container draait en wat de registry nu onder de tag heeft."""
-    from glassos.apps import registry
-    original, calls = root.fake.docker, []
-
-    def docker(args):
-        calls.append(args)
-        if args[1] == "inspect":
-            return run.Result(0, "nginx:latest sha256:old\n")
-        if args[1:3] == ["image", "inspect"]:
-            return run.Result(0, json.dumps([f"nginx@{d}" for d in local_digests]) + f" {label}")
-        return original(args)
-
-    def fetch(url, method="GET", token=""):
-        if method == "HEAD":
-            return 200, {"docker-content-digest": remote}, b""
-        if "/manifests/" in url:
-            return 200, {}, json.dumps({"config": {"digest": "sha256:cfg"}}).encode()
-        return 200, {}, json.dumps({"config": {"Labels": {"org.opencontainers.image.version": "1.2.0"}}}).encode()
-
-    monkeypatch.setattr(root.fake, "docker", docker)
-    monkeypatch.setattr(registry, "fetch", fetch)
-    return calls
-
-
-def test_update_zonder_iets_op_te_halen(root, monkeypatch):
-    finish(actions.save("web", SIMPLE, {}, True))
-    calls = _register(monkeypatch, root, ["sha256:aaa"], "sha256:bbb")
-    updates.pull(updates.ask())
-    assert store.meta("web")["update"] and store.meta("web")["versie"] == ["1.1.0", "1.2.0"]
-    assert not [c for c in calls if "pull" in c]  # alleen de registry is gevraagd
-
-
-def test_actueel_als_de_digest_gelijk_is(root, monkeypatch):
-    finish(actions.save("web", SIMPLE, {}, True))
-    calls = _register(monkeypatch, root, ["sha256:aaa", "sha256:bbb"], "sha256:bbb")
-    updates.pull(updates.ask())
-    assert not store.meta("web")["update"] and not [c for c in calls if "pull" in c]
-
-
-def test_zonder_digest_valt_terug_op_ophalen(root, monkeypatch):
-    finish(actions.save("web", SIMPLE, {}, True))
-    calls = _register(monkeypatch, root, [], "sha256:bbb")  # lokaal gebouwd: geen digest
-    updates.pull(updates.ask())
-    assert [c for c in calls if "pull" in c]
-
-
 def test_image_verwijzingen_lezen():
     from glassos.apps.registry import parse
     assert parse("nginx") == ("docker.io", "library/nginx", "latest")
@@ -343,47 +260,3 @@ def test_vastgezette_app_blijft_dat_na_terugzetten(root):
     store.delete("demo")
     backup.restore(data)
     assert actions.overview()[0]["pinned"] is True
-
-
-def test_trage_app_houdt_de_rest_niet_op(root, monkeypatch):
-    """Een app die opgehaald moet worden komt na de andere, en een nieuwe zoekopdracht kan intussen gewoon."""
-    import threading
-    from glassos.apps import registry
-    for name in ("aaa", "web"):
-        finish(actions.save(name, SIMPLE.replace("8080", "80" + str(len(name)) + name[0].encode().hex()[:1]), {}, True))
-    wait, seen = threading.Event(), []
-
-    def ask(name):
-        seen.append(name)
-        if name == "aaa":
-            raise registry.Onbereikbaar("privé")
-        return "1.0.0", lambda: "1.1.0"
-
-    monkeypatch.setattr(updates, "by_registry", ask)
-    monkeypatch.setattr(updates, "by_pull", lambda name: wait.wait(20) and None)
-    monkeypatch.setattr(updates, "_pulled", {})
-    updates.start(asked=True)
-    finish(jobs.get("app-updates"))
-    assert store.meta("web")["update"] and store.meta("web")["versie"] == ["1.0.0", "1.1.0"]
-    assert jobs.busy("app-ophalen")
-    updates.start(asked=True)
-    finish(jobs.get("app-updates"))
-    assert seen.count("web") == 2
-    wait.set()
-    finish(jobs.get("app-ophalen"))
-    updates.start()  # vanzelf: niet opnieuw ophalen binnen 12 uur
-    finish(jobs.get("app-updates"))
-    assert not jobs.busy("app-ophalen")
-
-
-def test_update_is_zichtbaar_voor_het_versienummer(root, monkeypatch):
-    finish(actions.save("web", SIMPLE, {}, True))
-    shown = []
-
-    def version():
-        shown.append((store.meta("web").get("update"), store.meta("web").get("versie")))
-        return "1.1.0"
-
-    monkeypatch.setattr(updates, "by_registry", lambda name: ("1.0.0", version))
-    updates.ask()
-    assert shown == [(True, ["1.0.0", ""])] and store.meta("web")["versie"] == ["1.0.0", "1.1.0"]

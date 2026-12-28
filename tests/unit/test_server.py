@@ -312,7 +312,7 @@ def test_updates_toont_voortgang_per_app(root, monkeypatch):
     from glassos.core import jobs
     from glassos.web import routes_system
     from glassos.apps import actions
-    monkeypatch.setattr(actions, "overview", lambda: [{"name": "web", "title": "Web", "logo": "", "versie": [], "update": True}])
+    monkeypatch.setattr(actions, "overview", lambda: [{"name": "web", "title": "Web", "logo": "", "versie": [], "controle": "", "update": True}])
     jobs.start("app:web", "web bijwerken", lambda job: None)
     jobs._jobs["app:web"].state = "bezig"
     data = routes_system.updates(type("R", (), {"query": {}})())

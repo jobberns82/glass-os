@@ -1,5 +1,15 @@
 # Wijzigingen
 
+## 1.15.7
+Het bijwerken van apps is opgeschoond en betrouwbaarder.
+- Een storing bij Docker of het netwerk telt niet meer als "actueel". Een bekende update blijft staan en op de pagina Updates staat welke app niet te controleren is en waarom.
+- Alles bijwerken doet de apps na elkaar in plaats van tegelijk. Mislukt er een, dan gaat de rest door.
+- Een app die uit staat, blijft uit na het bijwerken.
+- Een mislukte automatische update wordt voor dezelfde versie hooguit eens per dag opnieuw geprobeerd.
+- Alleen starten van een app wist een bekende update niet meer.
+- Zoeken downloadt nooit meer iets. Ook een app waarvan Docker het oude image al vergeten is, wordt goed vergeleken.
+- glassOS werkt zichzelf niet bij zolang er nog een app bezig is.
+
 ## 1.15.6
 - Updates voor apps verschijnen veel sneller na Zoeken. Elke app wordt eerst alleen vergeleken; een app die daarvoor opgehaald moet worden, houdt de andere niet meer op.
 - glassOS zoekt nu elk uur zelf naar app-updates in plaats van elke 12 uur.

@@ -1,7 +1,8 @@
-"""Zoeken naar app-updates. Eerst vraagt glassOS voor alle apps bij de registry alleen de digest van de nieuwste image op
-en vergelijkt die met wat er draait; er wordt niets opgehaald. Kan dat niet (privé-image, lokaal gebouwd), dan haalt
-glassOS de image daarna op en vergelijkt de ID's."""
-import json
+"""App-updates zoeken en uitvoeren.
+
+Zoeken vergelijkt per container de digest van het image dat draait met wat de registry nu onder dezelfde tag heeft.
+Er wordt nooit iets opgehaald of gewijzigd. Lukt vergelijken niet, dan blijft staan wat al bekend was, met de reden erbij.
+Meerdere apps worden na elkaar bijgewerkt, zodat een app waar andere van afhangen (zoals de DNS-server) ze niet kan storen."""
 import time
 from concurrent.futures import ThreadPoolExecutor
 
@@ -9,151 +10,153 @@ from . import actions, appdata, registry, store
 from ..core import jobs, log, run
 from ..core.errors import Fout
 
+PARALLEL = 4
+FIRST_CHECK = 120        # na het opstarten, zodat netwerk en containers er zijn
+CHECK_EVERY = 3600
+RETRY_AUTO = 24 * 3600   # dezelfde versie hooguit eens per dag opnieuw automatisch proberen
+VERSION_LABEL = "org.opencontainers.image.version"
 
-PARALLEL = 8
-PULL_EVERY = 12 * 3600
-_pulled = {}  # app -> laatste keer opgehaald om te vergelijken
-LABEL = '{{.Id}} {{index .Config.Labels "org.opencontainers.image.version"}}'
-
-
-def _image(ref):
-    """Id en versielabel van een image; de versie is leeg als de maker geen label zet."""
-    result = run.run(["docker", "image", "inspect", "-f", LABEL, ref], timeout=30)
-    parts = result.out.split() if result.ok else []
-    return (parts[0], parts[1] if len(parts) > 1 and parts[1] != "<no" else "") if parts else ("", "")
+_next_check = time.monotonic() + FIRST_CHECK
+_waiting = []            # apps die in de rij staan om bijgewerkt te worden
 
 
-def outdated(name):
-    """Na het ophalen: (versie nu, versie nieuw) als een container nog een ouder image draait, anders None."""
-    for image, running in _running(name):
-        latest, new_version = _image(image)
-        if latest and running != latest:
-            return _image(running)[1], new_version
-    return None
+# ---------- zoeken ----------
 
-
-def _running(name):
-    """(image-verwijzing, image-ID) van elke container van de app."""
-    found = []
-    for container in actions.containers().get(name, []):
-        # Na het ophalen toont 'docker ps' bij een oude container het image-ID in plaats van de naam,
-        # dus de naam komt uit de container zelf.
-        current = run.run(["docker", "inspect", "-f", "{{.Config.Image}} {{.Image}}", container["name"]], timeout=30)
-        if current.ok and len(current.out.split()) == 2:
-            found.append(tuple(current.out.split()))
+def _running_images(name):
+    """{(image-verwijzing, image-ID): versielabel} van de containers van de app. Fout als Docker niet antwoordt."""
+    found = {}
+    for item in run.api("/containers/json?all=1"):
+        labels = item.get("Labels") or {}
+        if labels.get("com.docker.compose.project") != name or labels.get("com.docker.compose.oneoff") == "True":
+            continue
+        # De lijst toont bij een ouder image soms het ID in plaats van de naam; de container zelf weet de naam altijd.
+        container = run.api(f"/containers/{item['Id']}/json")
+        labels = container["Config"].get("Labels") or {}  # een container neemt de labels van zijn image over
+        found[container["Config"]["Image"], container["Image"]] = labels.get(VERSION_LABEL, "")
     return found
 
 
-def _local(image_id):
-    """(digests, versielabel) van een image dat draait."""
-    result = run.run(["docker", "image", "inspect", "-f",
-                      '{{json .RepoDigests}} {{index .Config.Labels "org.opencontainers.image.version"}}', image_id], timeout=30)
-    text, _, label = result.out.partition("] ")
+def _digests(image_id):
+    """Digests waaronder een image in de registry staat. Leeg bij een lokaal gebouwd image."""
     try:
-        digests = {d.split("@")[1] for d in json.loads(text + "]") if "@" in d} if result.ok else set()
-    except ValueError:
-        digests = set()
-    return digests, "" if label.strip() in ("", "<no value>") else label.strip()
+        image = run.api(f"/images/{image_id}/json")
+    except Fout as error:
+        if error.status != 404:
+            raise
+        # Nieuwere Docker vergeet een image zodra de tag verschuift, ook als er nog een container op draait.
+        # Het ID is daar zelf de digest.
+        return {image_id}
+    return {d.split("@")[1] for d in image.get("RepoDigests") or [] if "@" in d}
 
 
-def by_registry(name):
-    """Geeft (versie nu, zoekfunctie voor de nieuwe versie) bij een update, anders None.
-    Onbereikbaar als vergelijken niet kan."""
-    for image, running in _running(name):
-        ref = registry.parse(image)
-        if not ref:
-            continue  # vastgezet op een versie
-        digests, current = _local(running)
-        if not digests:
-            raise registry.Onbereikbaar("het image draait zonder digest, bijvoorbeeld lokaal gebouwd")
-        newest = registry.digest(*ref)
-        if newest not in digests:
-            return current, lambda: registry.version(ref[0], ref[1], newest)
-    return None
-
-
-def by_pull(name):
-    """Voor images die niet te vergelijken zijn: ophalen en dan vergelijken. Geeft (versie nu, versie nieuw) of None."""
-    result = run.run(actions.command(name, "pull", "-q", "--ignore-buildable"), env=actions.env(name), timeout=1800)
-    if not result.ok:
-        raise Fout("ophalen mislukt")
-    return outdated(name)
-
-
-def _finish(name, found, job):
-    if job:
-        job.line(f"{name}: {'update beschikbaar' if found else 'actueel'}")
-    if found and store.meta(name).get("auto") and store.meta(name).get("actief", True) and appdata.available(store.meta(name)):
+def compare(name):
+    """(update, probleem). Update is {versie, nieuw} of None; probleem is de reden als iets niet te vergelijken was."""
+    versions, digests, problem = [], [], ""
+    for (reference, image_id), version in _running_images(name).items():
+        source = registry.parse(reference)
+        if not source:
+            continue  # vastgezet op een digest
+        own = _digests(image_id)
+        if not own:
+            continue  # lokaal gebouwd: er is geen nieuwere versie om op te halen
         try:
-            actions.action(name, "update")
-        except Fout as error:  # bijvoorbeeld net een andere taak bezig; de volgende ronde opnieuw
-            log.error("app", f"{name}: automatisch bijwerken niet gestart ({error})")
+            newest = registry.digest(*source)
+        except registry.Onbereikbaar as error:
+            problem = str(error)
+            continue
+        if newest not in own:
+            digests.append(newest)
+            if not versions:
+                versions = [version, registry.version(source[0], source[1], newest)]
+    return ({"versie": versions, "nieuw": " ".join(sorted(digests))} if digests else None), problem
 
 
-def _ask(name, job):
-    """Vergelijken via de registry. False als dat voor deze app niet kan."""
-    try:
-        found = by_registry(name)
-    except registry.Onbereikbaar:
-        return False
-    if not found:
-        store.set_meta(name, update=False, versie=[])
-    else:
-        # De update meteen tonen; het versienummer kost extra vragen en volgt daarna.
-        current, version = found
-        if not store.meta(name).get("update"):
-            store.set_meta(name, update=True, versie=[current, ""])
-        newest = version()
-        if store.meta(name).get("update"):  # intussen niet al bijgewerkt
-            store.set_meta(name, versie=[current, newest])
-    _finish(name, found, job)
-    return True
-
-
-def _pull(name, job):
-    _pulled[name] = time.time()
-    try:
-        found = by_pull(name)
-    except Fout:
-        log.error("app", f"{name}: controleren op updates mislukt")
+def check(name):
+    """Controleer één app en bewaar de uitslag."""
+    key = f"app:{name}"
+    before = jobs.get(key)
+    if jobs.busy(key):
         return
-    store.set_meta(name, update=bool(found), versie=list(found) if found else [])
-    _finish(name, found, job)
-
-
-def _safe(work, name, job):
-    if jobs.busy(f"app:{name}"):
-        return True
     try:
-        return work(name, job)
-    except Exception as error:  # één app die faalt mag de controle van de rest niet afbreken
+        found, problem = compare(name)
+    except Fout as error:
+        found, problem = None, str(error)
+    except Exception as error:  # een onverwacht antwoord mag de controle van de andere apps niet afbreken
+        found, problem = None, "onverwacht antwoord"
         log.error("app", f"{name}: controleren op updates mislukt ({error!r})")
-        return True
+    if jobs.get(key) is not before:
+        return  # intussen gewijzigd of bijgewerkt: deze uitslag klopt niet meer
+    if problem and problem != store.meta(name).get("controle"):
+        log.error("app", f"{name}: niet te controleren op updates, {problem}")
+    if found:
+        store.set_meta(name, update=True, controle=problem, **found)
+    elif problem:
+        store.set_meta(name, controle=problem)
+    else:
+        store.set_meta(name, update=False, versie=[], controle="")
 
 
-def ask(job=None):
-    """Alle apps tegelijk vergelijken (maximaal PARALLEL). Geeft de apps waarvoor dat niet kan."""
-    names = store.names()
-    with ThreadPoolExecutor(PARALLEL) as pool:
-        done = list(pool.map(lambda name: _safe(_ask, name, job), names))
-    return [name for name, ok in zip(names, done) if ok is False]
+def search():
+    """Alle apps controleren op de achtergrond, en daarna bijwerken wat automatisch mag."""
+    if jobs.busy("zoeken-apps"):
+        return
+
+    def work(_job):
+        with ThreadPoolExecutor(PARALLEL) as pool:
+            list(pool.map(check, store.names()))
+        names = [name for name in store.names() if _automatic(store.meta(name))]
+        if names and not jobs.busy("bijwerken-apps"):
+            update_many(names)
+
+    jobs.start("zoeken-apps", "Apps controleren op updates", work, quiet=True)
 
 
-def pull(names, job=None):
-    """De overgebleven apps één voor één ophalen en vergelijken."""
-    for name in names:
-        _safe(_pull, name, job)
+def tick():
+    """Vanuit de bewaking: elk uur zoeken."""
+    global _next_check
+    if time.monotonic() >= _next_check:
+        _next_check = time.monotonic() + CHECK_EVERY
+        search()
 
 
-def start(asked=False):
-    """Zoeken op de achtergrond. Ophalen is een eigen taak, zodat een grote download de andere apps en een
-    volgende zoekopdracht nooit ophoudt. Vanzelf wordt een app hooguit eens per PULL_EVERY opgehaald."""
-    if jobs.busy("app-updates"):
-        return  # er wordt al gezocht
+# ---------- bijwerken ----------
 
-    def work(job):
-        rest = [n for n in ask(job) if asked or time.time() - _pulled.get(n, 0) > PULL_EVERY]
-        if rest and not jobs.busy("app-ophalen"):
-            jobs.start("app-ophalen", "Apps ophalen om te vergelijken", lambda j: pull(rest, j))
+def _automatic(meta):
+    if not (meta.get("auto") and meta.get("update") and meta.get("actief", True) and appdata.available(meta)):
+        return False
+    tried = meta.get("geprobeerd") or {}
+    return tried.get("nieuw") != meta.get("nieuw") or time.time() - tried.get("tijd", 0) > RETRY_AUTO
 
-    jobs.start("app-updates", "Apps controleren op updates", work)
+
+def _update(name):
+    meta = store.meta(name)
+    if not meta.get("update"):
+        return  # intussen al bijgewerkt of verwijderd
+    store.set_meta(name, geprobeerd={"nieuw": meta.get("nieuw"), "tijd": time.time()})
+    try:
+        actions.action(name, "update").thread.join()
+    except Fout as error:  # bijvoorbeeld net een andere taak bezig
+        log.error("app", f"{name}: bijwerken niet gestart ({error})")
+
+
+def update_many(names):
+    """Apps na elkaar bijwerken. Een app die mislukt houdt de rest niet tegen."""
+    def work(_job):
+        _waiting[:] = names
+        try:
+            while _waiting:
+                _update(_waiting.pop(0))
+        finally:
+            _waiting.clear()
+
+    return jobs.start("bijwerken-apps", "Apps bijwerken", work, quiet=True)
+
+
+def update_all():
+    names = [name for name in store.names() if store.meta(name).get("update")]
+    if names:
+        update_many(names)
+
+
+def waiting(name):
+    return name in _waiting
