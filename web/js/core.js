@@ -42,13 +42,14 @@ export const iconButton = (name, label, onclick, extra = {}) =>
 export const attentionRows = (items) => items.map((i) => h("a", { class: "row", href: i.link },
   h("span", { class: `dot ${i.update ? "nieuw" : "deels"}` }), h("span", { class: "grow" }, i.tekst), h("span", { class: "link" }, "Bekijken")));
 // Een knop met een trage actie toont "Bezig…" en is dan uitgeschakeld, zodat je niet twee keer klikt.
-export const button = (label, onclick, kind = "", extra = {}) => {
+export const button = (label, onclick, kind = "", { symbol, ...extra } = {}) => {
+  const face = symbol ? [icon(symbol), label] : [label];
   const el = h("button", { type: "button", class: `btn ${kind}`, ...extra, onclick: async (event) => {
     if (el.disabled) return;
     el.disabled = true;
     el.textContent = "Bezig…";
-    try { await onclick(event); } finally { el.disabled = false; el.textContent = label; }
-  } }, label);
+    try { await onclick(event); } finally { el.disabled = false; el.replaceChildren(...face); }
+  } }, face);
   return el;
 };
 

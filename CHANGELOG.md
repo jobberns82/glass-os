@@ -1,5 +1,8 @@
 # Wijzigingen
 
+## 1.16.2
+- Knoppen met een icoon links: een plusje bij Nieuwe app en het update-icoon bij Bijwerken, Alles bijwerken en Systeem bijwerken.
+
 ## 1.16.1
 - Apps: de melding dat een app een map buiten de appdata gebruikt, verdwijnt direct na Eigenaar aanpassen. Voorheen bleef hij staan tot de app opnieuw startte.
 - Ververst de pagina Apps tijdens het verslepen van een app, dan staat die niet meer even dubbel.

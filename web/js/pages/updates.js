@@ -53,7 +53,7 @@ export default async function updates(page) {
         button("Terugdraaien", () => { const v = g.older.length ? older.value : g.previous; attempt(() => showRelease(v, "Terugdraaien", "/api/updates/rollback")); })) : null));
     system.replaceChildren(h("h2", {}, "Systeem"), h("div", { class: "rows" },
       h("div", { class: "row" }, h("span", { class: "grow" }, data.system.length ? `${data.system.length} updates beschikbaar` : "Geen updates bekend"),
-        data.system.length ? button("Systeem bijwerken", () => attempt(async () => { await api("/api/updates/system", {}); await draw(); }), "primary", { disabled: busy }) : null),
+        data.system.length ? button("Systeem bijwerken", () => attempt(async () => { await api("/api/updates/system", {}); await draw(); }), "primary", { symbol: "update", disabled: busy }) : null),
       data.system.map((p) => h("div", { class: "row small" }, h("span", { class: "grow" }, p.name), h("span", { class: "soft" }, `${p.old} → ${p.new}`)))));
   }
   await draw();

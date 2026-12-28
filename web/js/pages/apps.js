@@ -1,4 +1,4 @@
-import { h, api, attempt, button, iconButton, menu, toast, dialog, confirmDialog, every, jobNote } from "../core.js";
+import { h, api, attempt, button, icon, iconButton, menu, toast, dialog, confirmDialog, every, jobNote } from "../core.js";
 
 export function logo(app, size = 52) {
   const style = `width:${size}px;height:${size}px;${size < 40 ? "border-radius:7px;font-size:12px" : ""}`;
@@ -133,7 +133,7 @@ function updateRow(app, job, waits, redraw) {
   return h("div", { class: "row" }, logo(app, 28), h("b", { class: "cut" }, app.title), h("span", { class: "grow cut small soft" }, version),
     job?.status === "mislukt" ? h("span", { class: "small error" }, "Bijwerken mislukt") : null,
     job?.status === "bezig" ? soft("Bezig met bijwerken…") : waits ? soft("Wacht op de vorige")
-      : button("Bijwerken", async () => { await act(app.name, "update"); await redraw(); }, "primary"));
+      : button("Bijwerken", async () => { await act(app.name, "update"); await redraw(); }, "primary", { symbol: "update" }));
 }
 
 export default async function apps(page) {
@@ -141,7 +141,7 @@ export default async function apps(page) {
   const updates = h("div");
   const grid = h("div", { class: "tiles" });
   page.append(h("div", { class: "head" }, h("h1", { class: "grow" }, "Apps"),
-    button("Updates zoeken", search), h("a", { class: "btn primary", href: "#/app" }, "Nieuwe app")), notes, updates, grid);
+    button("Updates zoeken", search), h("a", { class: "btn primary", href: "#/app" }, icon("plus"), "Nieuwe app")), notes, updates, grid);
   let shown = "", last = null, updating = new Set();
   const dragging = sortable(grid, (names) => attempt(() => api("/api/apps/order", { names })));
   const draw = async () => {
@@ -156,7 +156,7 @@ export default async function apps(page) {
     updating = new Set(fresh.filter(busy).map((a) => a.name));
     updates.replaceChildren(...(fresh.length ? [h("div", { class: "panel glass" },
       fresh.length > 1 ? h("div", { class: "head" }, h("h2", { class: "grow" }, "Updates"),
-        button("Alles bijwerken", async () => { await attempt(() => api("/api/app-updates/all", {})); await draw(); }, "", { disabled: fresh.some(busy) })) : null,
+        button("Alles bijwerken", async () => { await attempt(() => api("/api/app-updates/all", {})); await draw(); }, "", { symbol: "update", disabled: fresh.some(busy) })) : null,
       h("div", { class: "rows" }, fresh.map((a) => updateRow(a, data.jobs[`app:${a.name}`], data.wacht.includes(a.name), draw))))] : []));
     notes.replaceChildren(...Object.values(data.jobs).filter((j) => j.key.startsWith("app") && !(j.status === "bezig" && fresh.some((a) => j.key === `app:${a.name}`)))
       .map((j) => jobNote(j, async () => { await api("/api/jobs/clear", { key: j.key }); shown = ""; draw(); })).filter(Boolean));
