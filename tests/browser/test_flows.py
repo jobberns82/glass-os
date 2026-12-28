@@ -364,6 +364,36 @@ def test_zoeken_naar_updates_laat_geen_melding_staan(page):
     assert page.locator(".mtiles").count() == 1 and not page.locator(".rows:visible:empty").count()
 
 
+def test_verversen_tijdens_slepen_verdubbelt_geen_tegel(page):
+    from glassos.apps import store
+    for name in ("een", "twee", "drie"):
+        store.save(name, f"services:\n  {name}:\n    image: nginx\n")
+    sign_in(page)
+    page.goto(page.base + "#/apps")
+    page.wait_for_selector(".tile >> nth=2")
+    page.wait_for_timeout(800)
+    slow = []
+
+    def later(route):                                               # het eerste antwoord komt pas als het slepen bezig is
+        slow.append(route) if not slow else route.continue_()
+    page.route("**/api/apps", later)
+    for _ in range(100):
+        if slow:
+            break
+        page.wait_for_timeout(100)
+    first, last = page.locator(".tile >> nth=0").bounding_box(), page.locator(".tile >> nth=2").bounding_box()
+    page.mouse.move(first["x"] + 30, first["y"] + 20)
+    page.mouse.down()
+    page.mouse.move(first["x"] + 60, first["y"] + 20, steps=3)
+    store.set_meta("twee", title="Andere naam")                     # er is iets nieuws, dus de pagina wil opnieuw tekenen
+    slow[0].continue_()
+    page.wait_for_timeout(500)
+    page.mouse.move(last["x"] + last["width"] - 10, last["y"] + 20, steps=10)
+    page.mouse.up()
+    names = page.eval_on_selector_all(".tile", "els => els.map(e => e.dataset.app)")
+    assert sorted(names) == ["drie", "een", "twee"], names
+
+
 def test_app_update_wacht_niet_op_het_systeem(page, monkeypatch):
     """De update staat boven de tegels zodra de registry antwoordt, ook als apt heel traag is."""
     import time

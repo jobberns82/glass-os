@@ -2,6 +2,7 @@
 
 ## 1.16.1
 - Apps: de melding dat een app een map buiten de appdata gebruikt, verdwijnt direct na Eigenaar aanpassen. Voorheen bleef hij staan tot de app opnieuw startte.
+- Ververst de pagina Apps tijdens het verslepen van een app, dan staat die niet meer even dubbel.
 - Lukt het aanpassen niet, bijvoorbeeld op een schijf met exFAT of NTFS, dan staat er nu waarom.
 
 ## 1.16.0

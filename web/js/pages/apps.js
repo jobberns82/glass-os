@@ -122,7 +122,7 @@ function sortable(grid, done) {
     addEventListener("pointerup", end);
     addEventListener("pointercancel", end);
   });
-  return () => tile !== null && moved;
+  return () => tile !== null;  // al vanaf het indrukken: de tegel onder de muis mag niet vervangen worden
 }
 
 // Beschikbare updates, per app een regel boven de tegels. Zonder updates staat er niets.
@@ -145,8 +145,8 @@ export default async function apps(page) {
   let shown = "", last = null, updating = new Set();
   const dragging = sortable(grid, (names) => attempt(() => api("/api/apps/order", { names })));
   const draw = async () => {
-    if (dragging()) return;
     const data = last = await api("/api/apps");
+    if (dragging()) return;  // pas na het ophalen kijken: het slepen kan intussen begonnen zijn
     const signature = JSON.stringify(data);
     if (signature === shown) return;
     shown = signature;
