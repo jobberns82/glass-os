@@ -101,6 +101,14 @@ def writable(path, uid, gid):
                 or info.st_mode & 0o002)
 
 
+def blocked(item):
+    """Kan de app nog steeds niet in deze map schrijven? Wordt telkens opnieuw bekeken, dus een oude uitslag blijft niet staan."""
+    try:
+        return not writable(item["pad"], item["uid"], item["gid"])
+    except OSError:
+        return False  # de map is weg of de schijf is los: dat meldt glassOS elders
+
+
 def create_missing(path, uid, gid, bases):
     """Een map buiten de appdata die nog niet bestaat: meteen met de juiste eigenaar maken."""
     base = next((b for b in bases if inside(path, b)), None)

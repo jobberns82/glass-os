@@ -141,7 +141,13 @@ def give(request):
         raise Fout("Deze map kan niet worden aangepast")
 
     def work(job):
-        job.notes.append(f"{rights.give(real, item['uid'], item['gid'])} onderdelen aangepast")
+        try:
+            changed = rights.give(real, item["uid"], item["gid"])
+        except OSError as error:
+            raise Fout(f"De eigenaar van {wanted} kon niet worden aangepast ({error.strerror}). Dat kan alleen op een schijf met een Linux-bestandssysteem, zoals ext4.")
+        if rights.blocked(item):
+            raise Fout(f"De eigenaar van {wanted} is aangepast, maar de map is alleen-lezen. Geef de eigenaar schrijfrechten op de map.")
+        job.line(f"{changed} onderdelen aangepast")
         log.add("rechten", f"Eigenaar van {real} gezet op {item['uid']}:{item['gid']}")
 
     jobs.start(f"app:{name}", f"{name} map aanpassen", work)

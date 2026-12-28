@@ -400,3 +400,24 @@ def test_dashboard_toont_vastgezette_apps_en_aandacht(web):
     routes_system._attention["time"] = 0
     items = json.loads(web("GET", "/api/attention", cookie=cookie)[2])["items"]
     assert {"tekst": "Update voor een", "link": "#/apps", "update": True} in items
+
+
+@pytest.mark.parametrize("mode,klaar", [(0o755, True), (0o555, False)])
+def test_eigenaar_aanpassen_haalt_de_melding_weg(web, root, monkeypatch, mode, klaar):
+    from glassos.apps import rights, store
+    from glassos.core import jobs
+    cookie = sign_in(web)
+    folder = "/mnt/Data/dossiers"
+    owner, real = {"uid": 0, "gid": 0}, rights.os.stat
+    fake = lambda p, *a, **k: type("S", (), {"st_uid": owner["uid"], "st_gid": owner["gid"], "st_mode": 0o040000 | mode})() if str(p) == folder else real(p, *a, **k)
+    monkeypatch.setattr(rights.os, "stat", fake)
+    monkeypatch.setattr(rights, "give", lambda path, uid, gid: owner.update(uid=uid, gid=gid) or 3)
+    store.save("box", "services:\n  box:\n    image: x\n")
+    store.set_meta("box", actief=False, buiten=[{"pad": folder, "uid": 1000, "gid": 1000}])
+    outside = lambda: json.loads(web("GET", "/api/apps", cookie=cookie)[2])["apps"][0]["outside"]
+    assert len(outside()) == 1
+    assert web("POST", "/api/apps/box/give", {"path": folder}, cookie=cookie)[0] == 200
+    job = jobs.get("app:box")
+    job.thread.join(10)
+    assert (outside() == []) is klaar                               # zonder de app opnieuw te starten
+    assert job.view()["status"] == ("klaar" if klaar else "mislukt")

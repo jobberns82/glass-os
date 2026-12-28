@@ -199,5 +199,5 @@ def overview():
                      "port": port, "logo": meta.get("logo", 0), "state": state, "containers": own,
                      "update": bool(meta.get("update")), "versie": meta.get("versie") or [], "controle": meta.get("controle", ""), "auto": bool(meta.get("auto")), "pinned": bool(meta.get("vast")),
                      "wanted": meta.get("actief", True), "notes": meta.get("rechten", []),
-                     "outside": meta.get("buiten", [])})
+                     "outside": [o for o in meta.get("buiten", []) if rights.blocked(o)]})
     return apps

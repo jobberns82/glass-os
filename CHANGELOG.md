@@ -1,5 +1,9 @@
 # Wijzigingen
 
+## 1.16.1
+- Apps: de melding dat een app een map buiten de appdata gebruikt, verdwijnt direct na Eigenaar aanpassen. Voorheen bleef hij staan tot de app opnieuw startte.
+- Lukt het aanpassen niet, bijvoorbeeld op een schijf met exFAT of NTFS, dan staat er nu waarom.
+
 ## 1.16.0
 Updates zijn gesplitst: apps op de pagina Apps, glassOS en het systeem op de pagina Updates.
 - Een beschikbare app-update staat als regel boven de apps, met de versies en de knop Bijwerken. Zonder updates staat er niets. Het blauwe bolletje op de tegel is weg.
