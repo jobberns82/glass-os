@@ -1,4 +1,4 @@
-import { h, api, attempt, attentionRows, every, bytes, bits, meter } from "../core.js";
+import { h, api, attempt, attentionRows, every, renew, bytes, bits, meter } from "../core.js";
 import { FORMAT, spark } from "../chart.js";
 import { logo, address } from "./apps.js";
 
@@ -29,8 +29,8 @@ export default async function dashboard(page) {
       card("#/monitor/mem", "Geheugen", `${Math.round(live.mem)}%`, `${bytes(live.mem_used)} van ${bytes(live.mem_total)}`, spark([live.spark["mem.pct"]], { max: 100 })),
       card("#/monitor/net", "Download", bits(live.down), live.address, spark([live.spark["net.down"]])),
       card("#/monitor/net", "Upload", bits(live.up), `aan sinds ${days} d ${Math.floor(live.uptime / 3600) % 24} u`, spark([live.spark["net.up"]])));
-    tiles.replaceChildren(...data.apps.length ? data.apps.map(square)
-      : [h("a", { class: "panel glass soft none", href: "#/apps" }, "Nog geen apps vastgezet. Kies bij Apps onder de drie puntjes voor Op dashboard tonen.")]);
+    renew(tiles, data.apps.length ? data.apps : [null], (app) => app ? square(app)
+      : h("a", { class: "panel glass soft none", href: "#/apps" }, "Nog geen apps vastgezet. Kies bij Apps onder de drie puntjes voor Op dashboard tonen."));
     storage.replaceChildren(...data.storage.map((s) =>
       h("a", { class: "row", href: "#/schijven" }, h("span", { class: "cut", style: "width:30%" }, s.name), h("span", { class: "grow" }, meter(s.percent)),
         h("span", { class: "small soft" }, `${bytes(s.used)} / ${bytes(s.total)}`))));

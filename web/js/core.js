@@ -147,6 +147,18 @@ export const bytes = (n) => {
 };
 export const meter = (percent) => h("div", { class: "meter" }, h("i", { class: percent >= 90 ? "full" : "", style: `width:${percent}%` }));
 
+// Vervang alleen wat veranderd is. De rest blijft staan, zodat een klik tijdens het verversen niet verloren gaat.
+export function renew(box, items, make, facts = (item) => item) {
+  const next = new Map(items.map((item) => {
+    const key = JSON.stringify(facts(item));
+    return [key, box.drawn?.get(key) || make(item)];
+  }));
+  box.drawn = next;
+  const wanted = [...next.values()];
+  for (const el of [...box.children]) if (!wanted.includes(el)) el.remove();
+  wanted.forEach((el, i) => { if (box.children[i] !== el) box.insertBefore(el, box.children[i] || null); });
+}
+
 // Herhaal zolang de pagina open is.
 export function every(page, ms, work) {
   const tick = async () => {

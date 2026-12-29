@@ -12,6 +12,7 @@ Controleronde: betrouwbaarder als er iets misgaat, en restjes opgeruimd.
 - Terugdraaien naar de vorige versie werkt ook zonder internet.
 - Keurt Samba een share af, dan komen de vorige instellingen terug.
 - Duurt de controle van een schijf te lang, dan heet die niet meer ten onrechte beschadigd.
+- Een klik op een app-tegel gaat niet meer verloren als de pagina net ververst.
 - De pagina Apps vraagt minder van de processor. Het menu van een app sluit ook met Escape en bij scrollen.
 
 ## 1.16.2

@@ -394,6 +394,21 @@ def test_verversen_tijdens_slepen_verdubbelt_geen_tegel(page):
     assert sorted(names) == ["drie", "een", "twee"], names
 
 
+def test_verversen_laat_ongewijzigde_tegels_staan(page):
+    from glassos.apps import store
+    for name in ("een", "twee"):
+        store.save(name, f"services:\n  {name}:\n    image: nginx\n")
+        store.set_meta(name, vast=True)
+    sign_in(page)
+    for address, tiles in (("#/apps", ".tile"), ("#/dashboard", ".square")):
+        page.goto(page.base + address)
+        page.wait_for_selector(f"{tiles} >> nth=1")
+        page.eval_on_selector_all(tiles, "els => els.forEach(e => { e.old = true; })")
+        store.set_meta("twee", title=f"Nieuw {tiles}")
+        page.wait_for_selector(f"{tiles}:has-text('Nieuw {tiles}')", timeout=15000)
+        assert page.eval_on_selector_all(tiles, "els => els.map(e => !!e.old)") == [True, False]
+
+
 def test_app_update_wacht_niet_op_het_systeem(page, monkeypatch):
     """De update staat boven de tegels zodra de registry antwoordt, ook als apt heel traag is."""
     import time

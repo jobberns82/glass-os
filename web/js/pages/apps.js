@@ -1,4 +1,4 @@
-import { h, api, attempt, button, icon, iconButton, menu, toast, dialog, confirmDialog, every, jobNote } from "../core.js";
+import { h, api, attempt, button, icon, iconButton, menu, toast, dialog, confirmDialog, every, renew, jobNote } from "../core.js";
 
 export function logo(app, size = 52) {
   const style = `width:${size}px;height:${size}px;${size < 40 ? "border-radius:7px;font-size:12px" : ""}`;
@@ -167,7 +167,7 @@ export default async function apps(page) {
             () => api(`/api/apps/${app.name}/give`, { path: outside.pad })) }, "Eigenaar aanpassen")));
       }
     }
-    grid.replaceChildren(...data.apps.map(tile));
+    renew(grid, data.apps, tile, ({ update, versie, controle, ...rest }) => rest);  // updates staan niet op de tegel
   };
   // Zoeken gebeurt op de server; elke halve seconde kijken of het klaar is, zodat een update meteen verschijnt.
   async function searched(body) {
