@@ -517,3 +517,34 @@ def test_dashboard_vastzetten_en_doorklikken(page):
     assert page.locator(".banner.warn:visible").count() == 0         # die staan onder Aandacht
     page.click(".stat >> nth=1")
     page.wait_for_selector("h1:has-text('Geheugen')")
+
+
+def test_melding_als_de_server_wegvalt(page):
+    sign_in(page)
+    bar = page.locator(".offline")
+    assert not bar.is_visible()
+    page.route("**/api/dashboard", lambda route: None)                 # een server die uit staat antwoordt niet
+    page.wait_for_timeout(5500)
+    page.route("**/api/session", lambda route: route.abort())
+    page.wait_for_selector(".offline:visible", timeout=20000)
+    assert "Geen verbinding met de server" in bar.inner_text() and "Gegevens van" in bar.inner_text()
+    page.unroute("**/api/session")
+    page.unroute("**/api/dashboard")
+    with page.expect_response("**/api/dashboard", timeout=8000):       # de pagina hangt niet op de oude vraag
+        page.wait_for_selector(".offline", state="hidden", timeout=8000)
+
+
+def test_een_gemiste_controle_geeft_geen_melding(page):
+    sign_in(page)
+    missed = []
+
+    def once(route):
+        if missed:
+            return route.continue_()
+        missed.append(1)
+        route.abort()
+    page.route("**/api/session", once)
+    for _ in range(20):
+        page.wait_for_timeout(500)
+        assert not page.locator(".offline").is_visible()
+    assert missed

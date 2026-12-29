@@ -1,5 +1,9 @@
 # Wijzigingen
 
+## 1.17.0
+- Valt de verbinding met de server weg, dan staat bovenaan "Geen verbinding met de server", met de tijd van de laatste gegevens. De melding verdwijnt vanzelf en de pagina ververst dan weer.
+- Na een herstart van de server laadt de pagina ook vanzelf opnieuw als je glassOS via een proxy opent.
+
 ## 1.16.3
 Controleronde: betrouwbaarder als er iets misgaat, en restjes opgeruimd.
 - Een cookie van een andere app op hetzelfde IP-adres kan je niet meer uit glassOS gooien.

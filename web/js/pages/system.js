@@ -1,5 +1,5 @@
 // Logboek, instellingen en terminal.
-import { h, api, attempt, button, bytes, toast, dialog, confirmDialog, formDialog } from "../core.js";
+import { h, api, alive, attempt, button, bytes, toast, dialog, confirmDialog, formDialog } from "../core.js";
 
 export async function log(page) {
   const list = h("div", { class: "rows" });
@@ -111,8 +111,8 @@ function waitForServer() {
   dialog("Server herstart", h("div", { class: "soft" }, "Even geduld. Deze pagina laadt vanzelf opnieuw zodra de server terug is."));
   let gone = false;
   const check = async () => {
-    try { await fetch("/api/session", { cache: "no-store" }); if (gone) return location.reload(); }
-    catch { gone = true; }
+    if (!await alive()) gone = true;
+    else if (gone) return location.reload();
     setTimeout(check, 3000);
   };
   setTimeout(check, 3000);

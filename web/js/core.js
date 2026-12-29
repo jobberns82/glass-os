@@ -56,10 +56,18 @@ export const button = (label, onclick, kind = "", { symbol, ...extra } = {}) => 
 export class ApiError extends Error {
   constructor(message, data, status) { super(message); this.data = data; this.status = status; }
 }
+// Antwoordt de server? Een server die uit staat geeft vaak geen fout maar helemaal niets, vandaar de tijdslimiet.
+export async function alive() {
+  try { return (await fetch("/api/session", { cache: "no-store", signal: AbortSignal.timeout(6000) })).ok; } catch (e) { return false; }
+}
+// Bij een verbroken verbinding stoppen de wachtende opvragingen, zodat de pagina daarna meteen weer ververst.
+let reading = new AbortController();
+export function dropReads() { reading.abort(); reading = new AbortController(); }
+
 export async function api(path, body) {
   let response;
   try {
-    response = await fetch(path, body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    response = await fetch(path, body === undefined ? { signal: reading.signal } : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   } catch (e) {
     throw new ApiError("Geen verbinding met de server", {}, 0);
   }

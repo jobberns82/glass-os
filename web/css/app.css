@@ -85,6 +85,7 @@ main { padding: 16px 22px 40px; min-width: 0; max-width: 1500px; width: 100%; ma
 .banners.own .update { display: none; }
 .banner.warn { border-color: color-mix(in srgb, var(--red) 55%, transparent); }
 .banner.warn b { color: var(--red); font-weight: 600; }
+.offline { position: sticky; top: 10px; z-index: 9; background: var(--menu); }   /* blijft in beeld bij scrollen */
 .note { padding: 8px 12px; border-radius: 10px; background: var(--line); margin-bottom: 8px; }
 .note.error { color: var(--red); }
 .small.error { color: var(--red); }
@@ -125,6 +126,7 @@ dialog pre, pre.log { max-height: 55vh; overflow: auto; margin: 0; padding: 10px
   .side.open .items { display: flex; }
   .side .foot { margin: 6px 0 0; padding: 8px 2px 0; border-top: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; }
   main { padding: 12px 10px 40px; }
+  .offline { top: 62px; }   /* onder de vaste kop */
   .rows > .row > .first { width: auto; max-width: 40%; }
   .rows > .row.entry { flex-wrap: wrap; gap: 0 10px; }
   .rows > .row.entry > .text { flex: 1 1 100%; overflow-wrap: anywhere; }

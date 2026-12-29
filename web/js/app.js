@@ -1,5 +1,5 @@
 // Schil: inloggen, zijbalk, meldingen en routes.
-import { h, icon, api, attempt, button, themeSwitch, every } from "./core.js";
+import { h, icon, api, attempt, button, themeSwitch, every, alive, dropReads } from "./core.js";
 import dashboard from "./pages/dashboard.js";
 import apps from "./pages/apps.js";
 import editor from "./pages/editor.js";
@@ -48,11 +48,26 @@ async function alerts(box) {
   box.replaceChildren(...banners);
 }
 
+// Eén gemiste controle zegt nog niets; bij de tweede verschijnt de melding, met de tijd van de laatste gegevens.
+function connection(bar) {
+  let missed = 0, seen = new Date();
+  return async () => {
+    if (await alive()) { missed = 0; seen = new Date(); bar.hidden = true; return; }
+    if (++missed < 2) return;
+    dropReads();
+    if (!bar.hidden) return;
+    bar.replaceChildren(h("b", {}, "Geen verbinding met de server"),
+      h("span", { class: "small soft" }, `Gegevens van ${seen.toLocaleTimeString("nl-NL", { hour: "2-digit", minute: "2-digit" })}`));
+    bar.hidden = false;
+  };
+}
+
 function shell() {
   const main = h("main");
   const banners = h("div", { class: "banners" });
   const view = h("div");
-  main.append(banners, view);
+  const offline = h("div", { class: "banner warn glass offline", role: "status", hidden: true });
+  main.append(offline, banners, view);
   const links = NAV.map(([id, symbol, label]) => h("a", { href: `#/${id}`, title: label, "data-id": id }, icon(symbol), h("span", {}, label)));
   // Op een smal scherm klapt het menu achter de menuknop.
   const toggle = (open) => { side.classList.toggle("open", open); burger.setAttribute("aria-expanded", String(open)); };
@@ -81,6 +96,7 @@ function shell() {
   window.onhashchange = route;
   route();
   attempt(() => alerts(banners));
+  every(offline, 4000, connection(offline));
   every(banners, 30000, () => alerts(banners));
 }
 
