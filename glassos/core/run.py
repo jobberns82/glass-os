@@ -1,9 +1,14 @@
 """Eén plek om programma's uit te voeren. Nooit via een shell."""
 import os
+import signal
 import subprocess
+import threading
 from dataclasses import dataclass
 from . import dockerapi
 from .errors import Fout
+
+
+LONGEST = 4 * 3600  # seconden; ook een groot image over een trage verbinding past hierin
 
 
 @dataclass
@@ -30,18 +35,33 @@ class Runner:
             return Result(124, "", f"{args[0]} reageerde niet op tijd")
         return Result(done.returncode, done.stdout, done.stderr)
 
-    def stream(self, args, on_line, env=None, cwd=None):
+    def stream(self, args, on_line, env=None, cwd=None, timeout=LONGEST):
         try:
             process = subprocess.Popen(
                 [str(a) for a in args], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                text=True, errors="replace", cwd=cwd,
+                text=True, errors="replace", cwd=cwd, start_new_session=True,
                 env={**os.environ, "LC_ALL": "C.UTF-8", **(env or {})})
         except FileNotFoundError:
             on_line(f"{args[0]} is niet geïnstalleerd")
             return 127
-        for line in process.stdout:
-            on_line(line.rstrip("\n"))
-        return process.wait()
+        # Een programma dat blijft hangen mag niet voor altijd alle volgende taken tegenhouden.
+        stopped = []
+
+        def stop():
+            stopped.append(True)
+            os.killpg(process.pid, signal.SIGKILL)  # ook wat het programma zelf gestart heeft, zoals 'docker compose' doet
+        timer = threading.Timer(timeout, stop)
+        timer.daemon = True
+        timer.start()
+        try:
+            for line in process.stdout:
+                on_line(line.rstrip("\n"))
+            code = process.wait()
+        finally:
+            timer.cancel()
+        if stopped:
+            on_line(f"{args[0]} duurde te lang en is gestopt")
+        return code
 
     def api(self, path):
         return dockerapi.get(path)

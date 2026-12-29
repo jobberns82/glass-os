@@ -21,7 +21,7 @@ export async function settings(page) {
   if (disks.appdata && !mounts.includes(disks.appdata)) appdata.append(h("option", { value: disks.appdata }, `${disks.appdata} (niet aangekoppeld)`));
   appdata.value = disks.appdata;
   const security = h("label", { class: "check" }, h("input", { type: "checkbox", checked: data.security_updates,
-    onchange: (e) => attempt(() => api("/api/settings", { security_updates: e.currentTarget.checked }), "Opgeslagen") }),
+    onchange: async (e) => { const box = e.currentTarget; if (!await attempt(() => api("/api/settings", { security_updates: box.checked }), "Opgeslagen")) box.checked = !box.checked; } }),
     "Automatisch installeren");
   const notify = h("div", { class: "stack" });
   drawNotify(notify);

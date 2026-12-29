@@ -82,8 +82,3 @@ def choose(request):
 @route("GET", "/api/appdata")
 def preview(request):
     return {"apps": store.names()}
-
-
-@route("POST", "/api/smart")
-def test(request):
-    smart._cache.clear()

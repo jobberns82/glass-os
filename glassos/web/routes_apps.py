@@ -3,15 +3,14 @@ import base64
 import os
 import re
 from .server import Raw, route
-from ..apps import actions, appdata, rights, store, updates
+from ..apps import actions, rights, store, updates
 from ..compose import edit, model
 from ..core import jobs, log, run, validate
 from ..core.errors import Fout
 
 @route("GET", "/api/apps")
 def apps(request):
-    return {"apps": actions.overview(), "jobs": jobs.views(), "appdata": appdata.available(),
-            "chosen": appdata.chosen(), "zoekt": jobs.busy("zoeken-apps"), "wacht": updates.waiting()}
+    return {"apps": actions.overview(), "jobs": jobs.views(), "zoekt": jobs.busy("zoeken-apps"), "wacht": updates.waiting()}
 
 
 @route("POST", "/api/apps/order")
@@ -126,8 +125,7 @@ def info(request):
     env = actions.env(name)
     return {"folder": str(store.folder(name)), "appdata": env["APPDATA"],
             "mounts": [{"host": h, "image": i} for _, i, h in rights.mounts(store.read(name), env)],
-            "containers": actions.containers().get(name, []), **{k: v for k, v in store.meta(name).items()
-                                                                 if k in ("rechten", "buiten")}}
+            "containers": actions.containers().get(name, [])}
 
 
 @route("POST", r"/api/apps/([^/]+)/give")

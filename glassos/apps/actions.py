@@ -1,4 +1,5 @@
 """Docker-handelingen voor apps, altijd als achtergrondtaak."""
+import functools
 from . import appdata, rights, store
 from ..compose import model, validate as compose_check, variables, yamltext as y
 from ..core import jobs, log, paths, run
@@ -169,13 +170,14 @@ def containers():
     return projects
 
 
+@functools.lru_cache(maxsize=256)  # een compose verandert zelden en YAML lezen is traag
 def web_port(text, name):
     """Eerste gepubliceerde tcp-poort, voor de link naar de app."""
     for service in (y.get(y.parse(text), "services") or y.MappingNode("", [])).value:
         ports = y.get(service[1], "ports")
         for item in ports.value if isinstance(ports, y.Seq) else []:
             row = model.port_row(item)
-            host = variables.interpolate(row["host"], env(name))
+            host = variables.interpolate(row["host"], {"AppID": name})
             if host.isdigit() and row["protocol"] != "udp":
                 return int(host)
     return None
@@ -197,7 +199,7 @@ def overview():
             port = None
         apps.append({"name": name, "title": meta.get("title") or name, "url": meta.get("url", ""),
                      "port": port, "logo": meta.get("logo", 0), "state": state, "containers": own,
-                     "update": bool(meta.get("update")), "versie": meta.get("versie") or [], "controle": meta.get("controle", ""), "auto": bool(meta.get("auto")), "pinned": bool(meta.get("vast")),
-                     "wanted": meta.get("actief", True), "notes": meta.get("rechten", []),
+                     "update": bool(meta.get("update")), "versie": meta.get("versie") or [], "controle": meta.get("controle", ""),
+                     "pinned": bool(meta.get("vast")), "wanted": meta.get("actief", True), "notes": meta.get("rechten", []),
                      "outside": [o for o in meta.get("buiten", []) if rights.blocked(o)]})
     return apps

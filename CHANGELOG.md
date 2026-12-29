@@ -1,5 +1,19 @@
 # Wijzigingen
 
+## 1.16.3
+Controleronde: betrouwbaarder als er iets misgaat, en restjes opgeruimd.
+- Een cookie van een andere app op hetzelfde IP-adres kan je niet meer uit glassOS gooien.
+- Is een instellingenbestand beschadigd, dan weigert glassOS het te wijzigen. Voorheen raakten de andere instellingen dan verloren.
+- Een volle systeemschijf legt de bewaking en lopende taken niet meer stil.
+- De bewaking doet elke taak apart: een fout bij de ene houdt meldingen en app-updates niet meer tegen.
+- Een programma dat blijft hangen, wordt na vier uur gestopt en houdt andere taken niet voor altijd tegen.
+- glassOS bijwerken wacht nu ook op kopiëren, schijven en systeemupdates, niet alleen op apps.
+- Mislukt het bijwerken van glassOS, dan staat de reden in het logboek.
+- Terugdraaien naar de vorige versie werkt ook zonder internet.
+- Keurt Samba een share af, dan komen de vorige instellingen terug.
+- Duurt de controle van een schijf te lang, dan heet die niet meer ten onrechte beschadigd.
+- De pagina Apps vraagt minder van de processor. Het menu van een app sluit ook met Escape en bij scrollen.
+
 ## 1.16.2
 - Knoppen met een icoon links: een plusje bij Nieuwe app en het update-icoon bij Bijwerken, Alles bijwerken en Systeem bijwerken.
 

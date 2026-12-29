@@ -121,14 +121,15 @@ export function formDialog(title, fields, label, submit) {
 export function menu(anchor, items) {
   document.querySelector(".menu")?.remove();
   const el = h("div", { class: "menu" }, items.filter(Boolean).map(([name, label, run]) =>
-    h("button", { type: "button", onclick: () => { el.remove(); run(); } }, icon(name), label)));
+    h("button", { type: "button", onclick: () => { close(); run(); } }, icon(name), label)));
+  // Dicht bij een klik ernaast, bij Escape en bij scrollen.
+  const away = (e) => { if (e.type === "keydown" ? e.key === "Escape" : !el.contains(e.target)) close(); };
+  const close = () => { el.remove(); for (const type of ["click", "keydown", "scroll"]) removeEventListener(type, away, true); };
   document.body.append(el);
   const rect = anchor.getBoundingClientRect();
   el.style.top = `${Math.min(rect.bottom + 4, innerHeight - el.offsetHeight - 8)}px`;
   el.style.left = `${Math.max(8, Math.min(rect.right - el.offsetWidth, innerWidth - el.offsetWidth - 8))}px`;
-  setTimeout(() => addEventListener("click", function away(e) {
-    if (!el.contains(e.target)) { el.remove(); removeEventListener("click", away); }
-  }));
+  setTimeout(() => { if (el.isConnected) for (const type of ["click", "keydown", "scroll"]) addEventListener(type, away, true); });
 }
 
 // Netwerksnelheid: bytes per seconde in, getoond in bits per seconde.

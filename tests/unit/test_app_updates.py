@@ -259,7 +259,7 @@ def test_zoeken_elk_uur(monkeypatch):
 def test_glassos_werkt_zichzelf_niet_bij_terwijl_een_app_bezig_is(root):
     go = threading.Event()
     job = jobs.start("app:web", "web bijwerken", lambda job: go.wait(20))
-    with pytest.raises(Fout, match="nog een app bezig"):
+    with pytest.raises(Fout, match="web bijwerken"):
         selfupdate.install("9.9.9")
     go.set()
     finish(job)

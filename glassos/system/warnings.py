@@ -46,6 +46,6 @@ def current():
                     if c["state"] in PROBLEMS and not c["status"].startswith("Exited (0)") and not (busy and c["state"] == "created")]
         if problems:
             found.append({"tekst": f"{app['title']}: container {problems[0][0]} {problems[0][1]}", "link": "#/apps"})
-        elif store.meta(app["name"]).get("rechten"):
+        elif app["notes"]:
             found.append({"tekst": f"{app['title']}: rechten konden niet worden gezet", "link": "#/apps"})
     return found

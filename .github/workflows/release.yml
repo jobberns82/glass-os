@@ -27,6 +27,11 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --simulate ./dist/*.deb
           sudo apt-get install -y --simulate samba avahi-daemon wsdd2
+      - name: Updatetaak met uitvoer naar een bestand, met de echte systemd
+        run: |
+          sudo systemd-run --unit=glassos-proef --collect --wait --property=StandardOutput=truncate:/tmp/proef.log \
+            --property=StandardError=append:/tmp/proef.log sh -c 'echo gewoon; echo fout >&2'
+          grep -q gewoon /tmp/proef.log && grep -q fout /tmp/proef.log
       - uses: actions/upload-artifact@v4
         with:
           name: pakket

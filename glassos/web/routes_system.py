@@ -35,10 +35,7 @@ def dashboard(request):
 
 @route("GET", "/api/warnings")
 def alerts(request):
-    try:
-        new = selfupdate.state()["new"]
-    except Fout:
-        new = None
+    new = selfupdate.state()["new"]
     return {"warnings": warnings.current(), "update": new["version"] if new else None}
 
 
@@ -174,13 +171,8 @@ def delete_files(request):
 
 @route("GET", "/api/updates")
 def updates(request):
-    try:
-        own = selfupdate.state(0 if request.query.get("fresh") else 3600)
-    except Fout as error:
-        own = {"current": paths.version(), "new": None, "older": [],
-               "previous": store.config().get("vorige_versie"), "problem": str(error)}
     job = jobs.get("apt")
-    return {"glassos": own, "system": packages.upgradable(), "job": job.view() if job else None}
+    return {"glassos": selfupdate.state(0 if request.query.get("fresh") else 3600), "system": packages.upgradable(), "job": job.view() if job else None}
 
 
 @route("POST", "/api/updates/glassos")

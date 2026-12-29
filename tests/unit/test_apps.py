@@ -1,4 +1,3 @@
-import json
 from conftest import FIXTURES, finish
 import pytest
 from glassos.apps import actions, store

@@ -188,6 +188,8 @@ def mount(job, device, label="", fresh=False, readonly=False, journal=False):
             raise Fout("Deze schijf is niet netjes afgekoppeld. Er is niets gewijzigd. Kies bij Aankoppelen "
                        "'Journaal bijwerken' om Linux dat te laten afhandelen, of koppel hem alleen-lezen aan.")
         check = None if unclean else run.run(["e2fsck", "-n", device], timeout=3600)
+        if check and check.code >= 124:  # geen uitslag van e2fsck zelf, maar niet op tijd klaar of niet te starten
+            raise Fout("De schijf kon niet worden gecontroleerd: " + check.err)
         if check and check.code & 4:
             raise Fout("Het bestandssysteem is niet in orde. Er is niets gerepareerd en niets gewijzigd. "
                        "Je kunt de schijf alleen-lezen aankoppelen om je bestanden te bekijken.",

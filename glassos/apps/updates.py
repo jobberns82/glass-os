@@ -79,17 +79,17 @@ def check(name):
     before = jobs.get(key)
     if jobs.busy(key):
         return
+    detail = ""
     try:
         found, problem = compare(name)
     except Fout as error:
         found, problem = None, str(error)
     except Exception as error:  # een onverwacht antwoord mag de controle van de andere apps niet afbreken
-        found, problem = None, "onverwacht antwoord"
-        log.error("app", f"{name}: controleren op updates mislukt ({error!r})")
+        found, problem, detail = None, "onverwacht antwoord", f" ({error!r})"
     if jobs.get(key) is not before:
         return  # intussen gewijzigd of bijgewerkt: deze uitslag klopt niet meer
     if problem and problem != store.meta(name).get("controle"):
-        log.error("app", f"{name}: niet te controleren op updates, {problem}")
+        log.error("app", f"{name}: niet te controleren op updates, {problem}{detail}")
     if found:
         store.set_meta(name, update=True, controle=problem, **found)
     elif problem:

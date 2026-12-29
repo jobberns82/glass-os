@@ -5,7 +5,6 @@ import mimetypes
 import re
 import socket
 import sys
-from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, urlsplit
 from ..core import log, paths
@@ -55,8 +54,12 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
     def token(self):
-        cookie = SimpleCookie(self.headers.get("Cookie", ""))
-        return cookie[COOKIE].value if COOKIE in cookie else ""
+        """Het sessiekoekje. Zelf gezocht: SimpleCookie stopt bij een ongewoon koekje van een andere app op hetzelfde adres."""
+        for part in self.headers.get("Cookie", "").split(";"):
+            name, _, value = part.strip().partition("=")
+            if name == COOKIE:
+                return value
+        return ""
 
     def same_origin(self):
         origin = urlsplit(self.headers.get("Origin", "")).netloc
@@ -106,8 +109,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.json(413, {"error": "Dit bestand is te groot"})
         try:
             body = json.loads(self.rfile.read(length) or b"{}")
-            assert isinstance(body, dict)
-        except (ValueError, AssertionError):
+        except ValueError:
+            body = None
+        if not isinstance(body, dict):
             return self.json(400, {"error": "Ongeldig verzoek"})
         self.api("POST", url, body)
 

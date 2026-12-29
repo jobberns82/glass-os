@@ -46,9 +46,9 @@ def meta(name):
 
 def set_meta(name, **changes):
     with store.lock:
-        value = meta(name)
         if not exists(name):  # intussen verwijderd: geen lege map achterlaten
-            return value
+            return {}
+        value = store.read_for_change(folder(name) / "app.json", {})
         value.update(changes)
         store.write_json(folder(name) / "app.json", value)
         return value

@@ -37,6 +37,8 @@ De workflow `release.yml` test bij elke push. Verandert `VERSIE` op main en slag
 tests (Chromium, Firefox en WebKit), dan komt er een release `vX.Y.Z`.
 
 ## Ontwerpkeuzes
+- Instellingen wijzigen begint met `store.read_for_change`: een beschadigd bestand geeft een fout en geldt nooit als leeg.
+- Bijwerken schrijft de uitvoer naar `/var/lib/glassos/bijwerken.log`; `selfupdate.verify` meldt in het logboek of het lukte.
 - De compose-tekst is de bron. Wijzigingen worden op YAML-posities in de tekst gezet.
 - Lege aankoppelmappen zijn vergrendeld (`chattr +i`), zodat Docker niets op de
   systeemschijf kan aanmaken als een schijf ontbreekt. Docker wacht bij het opstarten

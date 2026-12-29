@@ -77,11 +77,16 @@ def config(shares):
 def apply(shares):
     conf = paths.p("/etc/samba/glassos.conf")
     main = paths.p("/etc/samba/smb.conf")
+    before = conf.read_text() if conf.exists() else ""
     store.write_atomic(conf, config(shares))
     text = main.read_text() if main.exists() else "[global]\n"
     if INCLUDE not in text.splitlines():
         store.write_atomic(main, text.rstrip("\n") + f"\n\n{INCLUDE}\n")
-    run.must(["testparm", "-s", str(main)], "Samba keurt de instellingen af")
+    try:
+        run.must(["testparm", "-s", str(main)], "Samba keurt de instellingen af")
+    except Fout:  # anders start Samba na een herstart van de server niet meer
+        store.write_atomic(conf, before)
+        raise
     run.must(["systemctl", "reload-or-restart", "smbd"], "Samba herstarten mislukt")
     store.write_json(_file(), shares)
 
@@ -99,7 +104,12 @@ def is_appdata(path):
     return real == root or real.startswith(root + os.sep)
 
 
-def _entry(name, path, read, write, take_ownership, current):
+def _current():
+    """De lijst om te wijzigen: is die onleesbaar, dan stopt het, anders zouden alle andere shares verdwijnen."""
+    return store.read_for_change(_file(), [])
+
+
+def _entry(name, path, read, write, take_ownership):
     """Controleert één share en geeft de regel terug. Wijzigt de eigenaar van een map pas hier, na alle controles."""
     name = validate.check("share", str(name).strip())
     if name.lower() in ("global", "homes", "printers", "print$"):
@@ -137,8 +147,8 @@ def _store(entries, current):
 
 
 def save(name, path, read, write, take_ownership=False, new=True):
-    current = listing()
-    entry, claim = _entry(name, path, read, write, take_ownership, current)
+    current = _current()
+    entry, claim = _entry(name, path, read, write, take_ownership)
     if new and any(s["name"].lower() == entry["name"].lower() for s in current):
         raise Fout("Er bestaat al een share met deze naam")
     _store([(entry, claim)], current)
@@ -148,11 +158,11 @@ def save_many(folders, read, write, take_ownership=False):
     """Meerdere mappen tegelijk delen: één share per map, met de mapnaam als sharenaam. Alles of niets."""
     if not folders:
         raise Fout("Kies minstens één map")
-    current = listing()
+    current = _current()
     taken = {s["name"].lower() for s in current}
     entries = []
     for folder in folders:
-        entry, claim = _entry(os.path.basename(os.path.normpath(str(folder))), folder, read, write, take_ownership, current)
+        entry, claim = _entry(os.path.basename(os.path.normpath(str(folder))), folder, read, write, take_ownership)
         if entry["name"].lower() in taken or entry["name"].lower() in {e["name"].lower() for e, _ in entries}:
             raise Fout(f"Er bestaat al een share met de naam {entry['name']}")
         entries.append((entry, claim))
@@ -168,7 +178,7 @@ def chown_tree(path, uid, gid):
 
 
 def delete(name):
-    apply([s for s in listing() if s["name"] != name])
+    apply([s for s in _current() if s["name"] != name])
     log.add("share", f"{name} verwijderd (bestanden blijven staan)")
 
 

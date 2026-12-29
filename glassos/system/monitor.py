@@ -342,22 +342,6 @@ def findings():
     return found
 
 
-JUNK = ("to be filled", "default string", "system product name", "system manufacturer", "not specified", "o.e.m.", "none")
-
-
-def dmi(name):
-    text = sensors.read(f"{sensors.SYS}/class/dmi/id/{name}").strip()
-    return "" if not text or any(j in text.lower() for j in JUNK) else text
-
-
-def hardware():
-    """Moederbord en BIOS uit de firmware van de server. Leeg als de server die niet deelt."""
-    board = " ".join(x for x in (dmi("board_vendor"), dmi("board_name")) if x)
-    product = " ".join(x for x in (dmi("sys_vendor"), dmi("product_name")) if x)
-    bios = " · ".join(x for x in (dmi("bios_version"), dmi("bios_date")) if x)
-    return {"board": board, "product": product if product != board else "", "bios": bios}
-
-
 def info():
     """Vaste gegevens over de server. Verandert zelden, dus even bewaard."""
     if _cache.get("info", (0,))[0] > time.time() - 300:

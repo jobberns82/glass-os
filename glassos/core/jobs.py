@@ -50,9 +50,9 @@ def start(key, title, work, quiet=False):
     return job
 
 
-def running(prefix):
-    """Loopt er een taak waarvan de sleutel zo begint?"""
-    return any(key.startswith(prefix) and job.state == "bezig" for key, job in list(_jobs.items()))
+def running(ignore=()):
+    """Titel van een taak die nu loopt, of leeg."""
+    return next((job.title for key, job in list(_jobs.items()) if job.state == "bezig" and key not in ignore), "")
 
 
 def get(key):
