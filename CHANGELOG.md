@@ -1,5 +1,8 @@
 # Wijzigingen
 
+## 1.18.0
+- Kleurthema's bij Instellingen: Standaard, Staal, Grafiet, Marine, Bos en Koper, elk in licht en donker. De keuze geldt per apparaat.
+
 ## 1.17.0
 - Valt de verbinding met de server weg, dan staat bovenaan "Geen verbinding met de server", met de tijd van de laatste gegevens. De melding verdwijnt vanzelf en de pagina ververst dan weer.
 - Na een herstart van de server laadt de pagina ook vanzelf opnieuw als je glassOS via een proxy opent.

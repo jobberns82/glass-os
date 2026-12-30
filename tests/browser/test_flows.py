@@ -548,3 +548,21 @@ def test_een_gemiste_controle_geeft_geen_melding(page):
         page.wait_for_timeout(500)
         assert not page.locator(".offline").is_visible()
     assert missed
+
+
+def test_kleurthema_kiezen_en_onthouden(page):
+    sign_in(page)
+    page.goto(page.base + "#/instellingen")
+    accent = "getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()"
+    page.wait_for_selector(".samples button")
+    seen = set()
+    for mode in ("licht", "donker"):
+        page.evaluate("mode => setTheme(mode)", mode)
+        for i in range(page.locator(".samples button").count()):
+            page.locator(".samples button").nth(i).click()
+            seen.add(page.evaluate(accent))
+    assert len(seen) == 2 * page.locator(".samples button").count()    # elk thema heeft eigen kleuren in licht en donker
+    chosen = page.evaluate(accent)
+    page.reload()
+    page.wait_for_selector(".samples [aria-pressed=true]:has-text('Koper')")
+    assert page.evaluate(accent) == chosen

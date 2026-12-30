@@ -1,5 +1,5 @@
 // Logboek, instellingen en terminal.
-import { h, api, alive, attempt, button, bytes, toast, dialog, confirmDialog, formDialog } from "../core.js";
+import { h, api, alive, colorPicker, attempt, button, bytes, toast, dialog, confirmDialog, formDialog } from "../core.js";
 
 export async function log(page) {
   const list = h("div", { class: "rows" });
@@ -28,7 +28,7 @@ export async function settings(page) {
   const cleaning = h("div", { class: "stack" });
   attempt(() => drawImages(cleaning));
   const card = (title, content, action) => h("div", { class: "panel glass card" }, h("h2", {}, title), content, h("div", { class: "foot" }, action));
-  page.append(h("div", { class: "head" }, h("h1", {}, "Instellingen")), h("div", { class: "grid cards" },
+  page.append(h("div", { class: "head" }, h("h1", {}, "Instellingen")), h("div", { class: "panel glass" }, h("h2", {}, "Kleurthema"), colorPicker()), h("div", { class: "grid cards" },
     card("Servernaam", hostname, button("Opslaan", () => attempt(() => api("/api/settings", { hostname: hostname.value }), "Opgeslagen"))),
     card("Tijdzone", zone, button("Opslaan", () => attempt(() => api("/api/settings", { timezone: zone.value }), "Opgeslagen"))),
     card("Appdata", [appdata, h("div", { class: "small soft" }, "Wijzigen verplaatst niets. Bestaande apps blijven op hun plek.")],

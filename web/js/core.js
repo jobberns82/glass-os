@@ -178,6 +178,19 @@ export function every(page, ms, work) {
   setTimeout(tick, ms);
 }
 
+// Kleurthema's; de kleuren zelf staan in css/colors.css.
+const COLORS = [["", "Standaard"], ["staal", "Staal"], ["grafiet", "Grafiet"], ["marine", "Marine"], ["bos", "Bos"], ["koper", "Koper"]];
+export function colorPicker() {
+  const box = h("div", { class: "samples", role: "group", "aria-label": "Kleurthema" });
+  const draw = () => box.replaceChildren(...COLORS.map(([value, name]) => {
+    const active = document.documentElement.dataset.color === value;
+    return h("button", { type: "button", "aria-pressed": String(active), onclick: () => { window.setColor(value); draw(); } },
+      h("span", { class: "sample", "data-color": value }), name);
+  }));
+  draw();
+  return box;
+}
+
 export function themeSwitch() {
   const box = h("div", { class: "segment", role: "group", "aria-label": "Thema" });
   const draw = () => box.replaceChildren(...[["auto", "Auto", "Volg het systeem"], ["licht", null, "Licht"], ["donker", null, "Donker"]].map(([value, text, label]) =>

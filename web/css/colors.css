@@ -1,0 +1,14 @@
+/* Kleurthema's: per thema één regel voor licht en één voor donker. Het lege thema is de standaard.
+   Een nieuw thema: twee regels hier en de naam in js/core.js (COLORS). */
+[data-color=""] { --base: #e9edf6; --blob1: #a8d8ff; --blob2: #cdbcff; --blob3: #b9efdc; --accent: #4f62e8; }
+[data-theme="donker"][data-color=""], [data-theme="donker"] [data-color=""] { --base: #0c101b; --blob1: #173d66; --blob2: #35266b; --blob3: #0f4a45; --accent: #8b9bff; --panel: #181e2e; }
+[data-color="staal"] { --base: #dde3e9; --blob1: #9fb6cb; --blob2: #b4c0ce; --blob3: #8fabbd; --accent: #2f618c; }
+[data-theme="donker"][data-color="staal"], [data-theme="donker"] [data-color="staal"] { --base: #0b1015; --blob1: #1f3e57; --blob2: #26323f; --blob3: #14384a; --accent: #4186bb; --panel: #161e27; }
+[data-color="grafiet"] { --base: #e2e3e5; --blob1: #b3b8be; --blob2: #c9c9cc; --blob3: #9fa6ae; --accent: #454f5c; }
+[data-theme="donker"][data-color="grafiet"], [data-theme="donker"] [data-color="grafiet"] { --base: #0d0e10; --blob1: #2c3036; --blob2: #232427; --blob3: #353b43; --accent: #6f7f94; --panel: #1a1c20; }
+[data-color="marine"] { --base: #dbe2ee; --blob1: #86a5d6; --blob2: #a3b2d4; --blob3: #7fb0c4; --accent: #1f4b99; }
+[data-theme="donker"][data-color="marine"], [data-theme="donker"] [data-color="marine"] { --base: #060b18; --blob1: #0f2f6b; --blob2: #15224a; --blob3: #0b4258; --accent: #3d7be0; --panel: #101a30; }
+[data-color="bos"] { --base: #e0e5dc; --blob1: #9dbb98; --blob2: #bcc39a; --blob3: #86ad9c; --accent: #33673f; }
+[data-theme="donker"][data-color="bos"], [data-theme="donker"] [data-color="bos"] { --base: #0a100c; --blob1: #1d4128; --blob2: #333a1c; --blob3: #123c33; --accent: #41915a; --panel: #151e18; }
+[data-color="koper"] { --base: #e8e1da; --blob1: #d3ab8a; --blob2: #c9b9a6; --blob3: #b49a8c; --accent: #98501f; }
+[data-theme="donker"][data-color="koper"], [data-theme="donker"] [data-color="koper"] { --base: #120d0a; --blob1: #54301a; --blob2: #38291f; --blob3: #41261f; --accent: #c0692f; --panel: #221a16; }
