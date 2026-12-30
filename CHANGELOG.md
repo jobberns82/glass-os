@@ -1,5 +1,8 @@
 # Wijzigingen
 
+## 1.18.1
+- De zijbalk is iets breder (220 in plaats van 196 pixels), gelijk aan Gate, Shield en Files.
+
 ## 1.18.0
 - Kleurthema's bij Instellingen: Standaard, Staal, Grafiet, Marine, Bos en Koper, elk in licht en donker. De keuze geldt per apparaat.
 
