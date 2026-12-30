@@ -566,3 +566,22 @@ def test_kleurthema_kiezen_en_onthouden(page):
     page.reload()
     page.wait_for_selector(".samples [aria-pressed=true]:has-text('Koper')")
     assert page.evaluate(accent) == chosen
+
+
+def test_kleurthema_glas_of_effen(page):
+    sign_in(page)
+    page.goto(page.base + "#/instellingen")
+    look = """() => { const s = getComputedStyle(document.querySelector('.panel.glass'));
+        return [s.backdropFilter || s.webkitBackdropFilter, getComputedStyle(document.querySelector('.backdrop')).backgroundImage]; }"""
+    page.wait_for_selector(".samples button")
+    blur, blobs = page.evaluate(look)
+    assert "blur" in blur and "gradient" in blobs                      # glas is de standaard
+    page.click(".samples button:has-text('Marine')")
+    page.click("[aria-label=Afwerking] button:has-text('Effen')")
+    assert page.evaluate(look) == ["none", "none"]
+    page.reload()
+    page.wait_for_selector("[aria-label=Afwerking] [aria-pressed=true]:has-text('Effen')")
+    assert page.evaluate(look) == ["none", "none"]
+    assert page.locator(".samples [aria-pressed=true]").inner_text().strip() == "Marine"      # het thema blijft
+    page.click("[aria-label=Afwerking] button:has-text('Glas')")
+    assert page.evaluate(look) == [blur, page.evaluate("getComputedStyle(document.querySelector('.backdrop')).backgroundImage")] and "blur" in blur

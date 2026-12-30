@@ -2,7 +2,7 @@
   --text: #17202e; --soft: #5d6b80; --line: rgba(23, 32, 46, .09);
   --glass: rgba(255, 255, 255, .55); --edge: rgba(255, 255, 255, .75); --field: rgba(255, 255, 255, .7);
   --shade: 0 8px 30px rgba(31, 45, 80, .09); --red: #d33a4a; --amber: #a86a00; --green: #1f9d68;
-  --menu: rgba(250, 251, 255, .94);
+  --menu: rgba(250, 251, 255, .94); --panel: #fff;
   color-scheme: light;
 }
 [data-theme="donker"] {
@@ -24,3 +24,10 @@
   background: var(--glass); border: 1px solid var(--edge); border-radius: 16px; box-shadow: var(--shade);
   -webkit-backdrop-filter: blur(20px) saturate(140%); backdrop-filter: blur(20px) saturate(140%);
 }
+
+/* Effen: dezelfde themakleuren, zonder kleurvlakken, doorschijnen en vervaging. */
+[data-finish="effen"] { --glass: var(--panel); --menu: var(--panel); --edge: var(--line); --field: color-mix(in srgb, var(--base) 55%, var(--panel)); }
+[data-finish="effen"] :is(.backdrop, .sample) { --page: color-mix(in srgb, var(--base) 82%, var(--blob1)); }
+[data-finish="effen"] .backdrop { background: var(--page); }
+[data-finish="effen"] .glass { -webkit-backdrop-filter: none; backdrop-filter: none; }
+[data-finish="effen"] .sample { background: linear-gradient(90deg, var(--page) 45%, var(--panel) 45% 80%, var(--accent) 80%) border-box; }

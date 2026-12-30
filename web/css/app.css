@@ -95,7 +95,7 @@ main { padding: 16px 22px 40px; min-width: 0; max-width: 1500px; width: 100%; ma
 .segment button svg { width: 14px; height: 14px; }
 .segment button.active { background: var(--menu); box-shadow: 0 1px 4px rgba(0, 0, 0, .14); }
 
-.samples { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; }
+.samples { margin-top: 10px; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; }
 .samples button { display: grid; gap: 6px; font-size: 12px; color: var(--soft); }
 .sample { --size: 2px; height: 72px; border-radius: 10px; border: 1px solid var(--line); }
 .samples [aria-pressed="true"] { color: var(--text); font-weight: 600; }

@@ -181,14 +181,18 @@ export function every(page, ms, work) {
 // Kleurthema's; de kleuren zelf staan in css/colors.css.
 const COLORS = [["", "Standaard"], ["staal", "Staal"], ["grafiet", "Grafiet"], ["marine", "Marine"], ["bos", "Bos"], ["koper", "Koper"]];
 export function colorPicker() {
+  const chosen = document.documentElement.dataset;
+  const finish = h("div", { class: "segment", role: "group", "aria-label": "Afwerking" });
   const box = h("div", { class: "samples", role: "group", "aria-label": "Kleurthema" });
-  const draw = () => box.replaceChildren(...COLORS.map(([value, name]) => {
-    const active = document.documentElement.dataset.color === value;
-    return h("button", { type: "button", "aria-pressed": String(active), onclick: () => { window.setColor(value); draw(); } },
-      h("span", { class: "sample", "data-color": value }), name);
-  }));
+  const draw = () => {
+    finish.replaceChildren(...[["glas", "Glas"], ["effen", "Effen"]].map(([value, name]) =>
+      h("button", { type: "button", class: chosen.finish === value ? "active" : "", "aria-pressed": String(chosen.finish === value), onclick: () => { window.setFinish(value); draw(); } }, name)));
+    box.replaceChildren(...COLORS.map(([value, name]) =>
+      h("button", { type: "button", "aria-pressed": String(chosen.color === value), onclick: () => { window.setColor(value); draw(); } },
+        h("span", { class: "sample", "data-color": value }), name)));
+  };
   draw();
-  return box;
+  return h("div", { class: "panel glass" }, h("div", { class: "head" }, h("h2", { class: "grow" }, "Kleurthema"), finish), box);
 }
 
 export function themeSwitch() {

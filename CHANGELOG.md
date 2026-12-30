@@ -1,5 +1,8 @@
 # Wijzigingen
 
+## 1.19.0
+- Kleurthema: keuze tussen Glas en Effen. Effen gebruikt dezelfde themakleuren, zonder kleurvlakken, doorschijnen en vervaging. De keuze geldt per apparaat.
+
 ## 1.18.2
 - Kleurthema's in licht zijn zachter: Staal, Grafiet, Marine, Bos en Koper hebben een veel lichtere achtergrond.
 

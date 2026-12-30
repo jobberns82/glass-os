@@ -1,23 +1,18 @@
 // Vóór het tekenen, zodat er geen flits is.
 (function () {
-  let choice = "auto", color = "";
-  try { choice = localStorage.getItem("glassos-thema") || "auto"; color = localStorage.getItem("glassos-kleur") || ""; } catch (e) { /* geen opslag */ }
-  const media = matchMedia("(prefers-color-scheme: dark)");
+  const read = (key, standard) => { try { return localStorage.getItem(key) || standard; } catch (e) { return standard; } };
+  const save = (key, value) => { try { localStorage.setItem(key, value); } catch (e) { /* geen opslag */ } };
+  let choice = read("glassos-thema", "auto");
+  const root = document.documentElement.dataset, media = matchMedia("(prefers-color-scheme: dark)");
   const apply = () => {
-    document.documentElement.dataset.theme = choice === "auto" ? (media.matches ? "donker" : "licht") : choice;
-    document.documentElement.dataset.keuze = choice;
-    document.documentElement.dataset.color = color;
+    root.theme = choice === "auto" ? (media.matches ? "donker" : "licht") : choice;
+    root.keuze = choice;
   };
   media.addEventListener("change", apply);
-  window.setTheme = (value) => {
-    choice = value;
-    try { localStorage.setItem("glassos-thema", value); } catch (e) { /* geen opslag */ }
-    apply();
-  };
-  window.setColor = (value) => {
-    color = value;
-    try { localStorage.setItem("glassos-kleur", value); } catch (e) { /* geen opslag */ }
-    apply();
-  };
+  window.setTheme = (value) => { save("glassos-thema", value); choice = value; apply(); };
+  window.setColor = (value) => { save("glassos-kleur", value); root.color = value; };
+  window.setFinish = (value) => { save("glassos-afwerking", value); root.finish = value; };
+  root.color = read("glassos-kleur", "");
+  root.finish = read("glassos-afwerking", "glas");
   apply();
 })();
