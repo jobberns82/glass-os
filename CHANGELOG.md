@@ -1,5 +1,8 @@
 # Wijzigingen
 
+## 1.18.2
+- Kleurthema's in licht zijn zachter: Staal, Grafiet, Marine, Bos en Koper hebben een veel lichtere achtergrond.
+
 ## 1.18.1
 - De zijbalk is iets breder (220 in plaats van 196 pixels), gelijk aan Gate, Shield en Files.
 
